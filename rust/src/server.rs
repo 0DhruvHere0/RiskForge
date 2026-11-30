@@ -6,17 +6,22 @@ use axum::routing::post;
 use axum::Json;
 use axum::Router;
 use crate::client::AnalyticsClient;
+use crate::errors::ErrorResponse;
 use crate::health_response;
 use crate::models::PortfolioForecastRequest;
 use crate::models::PortfolioForecastResponse;
 use crate::validation::validate_forecast_request;
 use crate::HealthResponse;
-use crate::errors::ErrorResponse;
+use tower_http::trace::TraceLayer;
 pub fn router() -> Router {
-    Router::new().route(
-        "/health",
-        get(health)
-    )
+    Router::new()
+        .route(
+            "/health",
+            get(health)
+        )
+        .layer(
+            TraceLayer::new_for_http()
+        )
 }
 pub fn router_with_client(
     client: AnalyticsClient
@@ -33,6 +38,9 @@ pub fn router_with_client(
         .route(
             "/portfolio/forecast",
             post(forecast)
+        )
+        .layer(
+            TraceLayer::new_for_http()
         )
         .with_state(
             Arc::new(client)

@@ -16,5 +16,14 @@ tokio = {
         "signal"
     ]
 }
+tracing = "0.1"
+tracing-subscriber = {
+    version = "0.3",
+    features = ["fmt", "env-filter"]
+}
+tower-http = {
+    version = "0.6",
+    features = ["trace"]
+}
 [dev-dependencies]
 tower = { version = "0.5", features = ["util"] }
