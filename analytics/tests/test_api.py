@@ -77,3 +77,61 @@ def test_portfolio_forecast_endpoint():
     )
     assert response.status_code==200
     assert response.json()["expected_value"]==300.0
+def test_regime_endpoint():
+    from riskforge.data.instruments import Instrument
+    from riskforge.regime_analysis import RegimeAnalysisService
+    from riskforge.data.models import HistoricalPriceSeries
+    class RegimeProvider(FakeProvider):
+        def search(self, query: str):
+            return [
+                Instrument(
+                    symbol="AAA",
+                    name="Test Asset",
+                    instrument_type="equity",
+                    exchange="Test",
+                    currency="USD"
+                )
+            ]
+        def history(
+            self,
+            instrument,
+            start,
+            end
+        ):
+            return HistoricalPriceSeries(
+                symbol=instrument.symbol,
+                dates=[
+                    "2025-01-01",
+                    "2025-01-02",
+                    "2025-01-03",
+                    "2025-01-04"
+                ],
+                closes=np.asarray(
+                    [100.0, 101.0, 102.0, 103.0]
+                )
+            )
+    provider=RegimeProvider()
+    data_service=PortfolioDataService(
+        provider
+    )
+    analysis_service=PortfolioAnalysisService(
+        data_service,
+        PortfolioForecaster(fake_simulator)
+    )
+    client=TestClient(
+        create_app(
+            data_service,
+            analysis_service,
+            RegimeAnalysisService(provider)
+        )
+    )
+    response=client.get(
+        "/instruments/AAA/regime",
+        params={
+            "start": "2025-01-01",
+            "end": "2025-01-04"
+        }
+    )
+    assert response.status_code==200
+    assert response.json()["symbol"]=="AAA"
+    assert response.json()["regime"]=="calm"

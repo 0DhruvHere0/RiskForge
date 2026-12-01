@@ -4,37 +4,40 @@ from fastapi import Depends
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
-from .data.portfolio_data import PortfolioDataService
-from .data.portfolio_data import PortfolioHolding
-from .portfolio_forecast import ForecastHolding
-from .portfolio_service import PortfolioAnalysisService
-from .security import allowed_origins
-from .security import require_api_key
-from .api_errors import runtime_error_handler
-from .api_errors import value_error_handler
-from pydantic import BaseModel
 from pydantic import Field
 from pydantic import model_validator
+from .api_errors import runtime_error_handler
+from .api_errors import value_error_handler
+from .data.portfolio_data import PortfolioDataService
+from .data.portfolio_data import PortfolioHolding
 from .observability import RequestIdMiddleware
 from .observability import configure_logging
+from .portfolio_forecast import ForecastHolding
+from .portfolio_service import PortfolioAnalysisService
+from .regime_analysis import RegimeAnalysisService
+from .regime_api import create_regime_router
+from .security import allowed_origins
+from .security import require_api_key
 class HoldingRequest(BaseModel):
     symbol: str
-    quantity: float= Field(gt=0.0)
-    purchase_price: float= Field(gt= 0.0)
-    current_price: float= Field(gt= 0.0)
+    quantity: float=Field(gt=0.0)
+    purchase_price: float=Field(gt=0.0)
+    current_price: float=Field(gt=0.0)
     drift: float
-    volatility: float= Field(gt =0.0)
+    volatility: float=Field(gt=0.0)
 class PortfolioForecastRequest(BaseModel):
-    holdings: list[HoldingRequest]= Field(min_length=1)
+    holdings: list[HoldingRequest]=Field(min_length=1)
     start: date
     end: date
-    horizon: float= Field(gt= 0.0)
-    path_count: int= Field(gt= 0.0)
+    horizon: float=Field(gt=0.0)
+    path_count: int=Field(gt=0)
     seed: int
     @model_validator(mode="after")
     def validate_dates(self):
         if self.start>self.end:
-            raise ValueError("start must not be after end")
+            raise ValueError(
+                "start must not be after end"
+            )
         return self
 class PortfolioForecastResponse(BaseModel):
     expected_value: float
@@ -43,7 +46,8 @@ class PortfolioForecastResponse(BaseModel):
     upper_value: float
 def create_app(
     data_service: PortfolioDataService,
-    analysis_service: PortfolioAnalysisService
+    analysis_service: PortfolioAnalysisService,
+    regime_analysis_service: RegimeAnalysisService|None=None
 ):
     production=os.getenv(
         "RISKFORGE_ENV",
@@ -57,7 +61,9 @@ def create_app(
         openapi_url=None if production else "/openapi.json"
     )
     configure_logging()
-    app.add_middleware(RequestIdMiddleware)
+    app.add_middleware(
+        RequestIdMiddleware
+    )
     app.add_exception_handler(
         ValueError,
         value_error_handler
@@ -81,13 +87,16 @@ def create_app(
         dependencies=[Depends(require_api_key)]
     )
     def search_instruments(query: str):
-        instruments=data_service.search(query)
+        instruments=data_service.search(
+            query
+        )
         return [
             {
                 "symbol": instrument.symbol,
                 "name": instrument.name,
                 "instrument_type": instrument.instrument_type.lower().replace(
-                    " ", "_"
+                    " ",
+                    "_"
                 ),
                 "exchange": instrument.exchange,
                 "currency": instrument.currency,
@@ -102,7 +111,9 @@ def create_app(
         response_model=PortfolioForecastResponse,
         dependencies=[Depends(require_api_key)]
     )
-    def portfolio_forecast(request: PortfolioForecastRequest):
+    def portfolio_forecast(
+        request: PortfolioForecastRequest
+    ):
         holdings=[
             PortfolioHolding(
                 symbol=item.symbol,
@@ -139,5 +150,11 @@ def create_app(
             lower_value=result.summary.lower_value,
             median_value=result.summary.median_value,
             upper_value=result.summary.upper_value
+        )
+    if regime_analysis_service is not None:
+        app.include_router(
+            create_regime_router(
+                regime_analysis_service
+            )
         )
     return app
