@@ -8,3 +8,7 @@ __pycache__/
 !.env.example
 /rust/target/
 /rust/target/
+frontend/node_modules/
+frontend/dist/
+.DS_Store
+*.tsbuildinfo
