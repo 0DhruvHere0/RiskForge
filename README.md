@@ -15,7 +15,7 @@ flowchart LR
 | Analytics layer | Python API, providers, workflows, and forecasting | Python, NumPy, FastAPI | Complete for current scope |
 | Service gateway | Routing, validation, readiness, errors, and tracing | Rust, Axum, Tokio | Complete for current scope |
 | Containerization | Reproducible gateway image | Docker | Complete |
-| AI layer | Market-regime classification and explanations | Planned Python ML layer | Next |
+| AI layer | Market-regime classification and explanations | Python, NumPy | Complete for current scope |
 | Web frontend | Portfolio dashboard and visualizations | Planned | Later |
 ## Current release milestones
 | Release | Scope | Status |
@@ -23,8 +23,7 @@ flowchart LR
 | `v0.1.0-cpp` | C++ engine preview | Complete |
 | `v0.2.0-python` | Python analytics backend preview | Complete |
 | `v0.3.0-rust` | Rust gateway preview | Complete for current scope |
-| `v0.4.0-ai` | AI market-regime analysis | Planned |
-| `v1.0.0` | Integrated production product | Future |
+| `v0.4.0-ai` | AI market-regime analysis | Complete for current scope |
 ## Main capabilities
 | Area | Capabilities |
 |---|---|
@@ -35,6 +34,7 @@ flowchart LR
 | Backtesting | Historical returns, rolling risk, volatility, drawdown, Sharpe ratio, VaR backtesting, coverage tests |
 | Scenarios | Stress scenarios, stress grids, GBM calibration, risk comparison, CSV reporting |
 | Market data | Alpha Vantage equities/ETFs, AMFI search/latest NAV, MFAPI historical mutual-fund NAV |
+| AI insights | Rolling features, deterministic fallback classification, NumPy clustering, confidence, and regime drivers |
 | Packaging | Installable CMake package, Python editable package, Rust service, Docker image |
 ## Repository structure
 ```text
@@ -99,6 +99,7 @@ Development documentation is available at [http://127.0.0.1:8000/docs](http://12
 |---|---|---|
 | `GET` | `/health` | Check that the analytics service is alive |
 | `GET` | `/instruments/search?query=IBM` | Search supported equities, ETFs, and mutual funds |
+| `GET` | `/instruments/{symbol}/regime` | Classify an instrument's current market regime |
 | `POST` | `/portfolio/forecast` | Generate a portfolio forecast summary |
 ## Rust gateway
 Run the Python analytics service first, then start the Rust gateway:
@@ -135,7 +136,7 @@ The container listens on port `9000` and uses a minimal Debian runtime image.
 | Verification | Result |
 |---|---|
 | C++ test suite | 246 passing tests |
-| Python test suite | Passing |
+| Python test suite | 104 passing tests |
 | Rust test suite | Passing |
 | C++ debug CI | Passing |
 | C++ release verification | Passing |
@@ -158,11 +159,10 @@ xychart-beta
 ```
 The chart above is an illustrative placeholder. Replace it with measured benchmark values before treating it as a performance claim.
 ## Roadmap
-1. Add AI-assisted market-regime classification and explainable regime drivers.
-2. Build the portfolio dashboard and simulation visualizations.
-3. Add broker import integrations and persistent user portfolios.
-4. Add production authentication, database storage, monitoring, deployment, and rate limiting.
-5. Promote the integrated product to `v1.0.0` after production verification.
+1. Build the portfolio dashboard and simulation visualizations.
+2. Add broker import integrations and persistent user portfolios.
+3. Add production authentication, database storage, monitoring, deployment, and rate limiting.
+4. Promote the integrated product to `v1.0.0` after production verification.
 ## Documentation
 - [Build guide](docs/build.md)
 - [Installation guide](docs/installation.md)

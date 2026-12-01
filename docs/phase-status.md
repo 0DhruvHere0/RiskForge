@@ -28,7 +28,7 @@ Completed:
 - FastAPI health, search, and forecast endpoints
 - Validation, CORS, API-key protection, and production error handling
 - Request IDs and structured logging
-- Packaging, Docker configuration, and 80 passing tests
+- Packaging, Docker configuration, and 104 passing tests
 Release: `v0.2.0-python`
 ## Rust Gateway
 Status: Complete for the current gateway scope.
@@ -47,3 +47,18 @@ Completed:
 - Formatting, Clippy, tests, and GitHub Actions CI
 - End-to-end verification with the Python service
 Release: `v0.3.0-rust`
+## AI Market-Regime Analysis
+Status: Complete for the current AI preview scope.
+Completed:
+- Historical closing-price feature extraction
+- Annualized return and volatility features
+- Maximum drawdown and momentum features
+- Explainable `calm`, `normal`, and `stressed` classifications
+- Confidence scores and human-readable regime drivers
+- Deterministic fallback classification for short histories
+- Rolling historical feature windows
+- NumPy-based learned clustering for longer histories
+- Market-data analysis service integration
+- FastAPI regime endpoint at `/instruments/{symbol}/regime`
+- Application-level wiring and test coverage
+Release: `v0.4.0-ai`

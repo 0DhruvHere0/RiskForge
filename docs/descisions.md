@@ -33,3 +33,14 @@ FastAPI documentation is enabled in development and disabled in production using
 Configured API keys are sent through the `X-API-Key` header. Local `.env` files are ignored and `.env.example` contains placeholders only. Full user authentication and broker OAuth are future product work.
 ### Containers
 The Rust gateway uses a multi-stage Docker build and Rustls instead of native OpenSSL dependencies. Rust build artifacts under `rust/target/` are ignored.
+## AI Market-Regime Analysis
+### Feature set
+The first regime-analysis release uses annualized return, annualized volatility, maximum drawdown, momentum, and observation count. These features are interpretable and can be shown directly to users as regime drivers.
+### Explainability
+The initial output is limited to three regimes: `calm`, `normal`, and `stressed`. Every result includes a confidence score and human-readable drivers such as elevated volatility, significant drawdown, or negative momentum.
+### Model choice
+The first learned model is implemented with NumPy rather than adding scikit-learn. It uses deterministic clustering over rolling feature windows, making local tests reproducible and keeping the package lightweight. A future version may compare this baseline with Gaussian-mixture or supervised models.
+### Short-history fallback
+When an instrument does not have enough observations to build rolling windows, the service uses an explainable threshold classifier instead of returning an unreliable learned prediction.
+### API boundary
+Regime analysis remains in Python because it owns historical-data access, feature engineering, and analytics orchestration. Rust forwards requests and continues to own gateway validation, readiness, and upstream service communication.
