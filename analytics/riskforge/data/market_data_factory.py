@@ -5,10 +5,13 @@ from .combined_provider import CombinedMarketDataProvider
 from .http_client import UrllibJsonClient
 from .http_client import UrllibTextClient
 from .mfapi_provider import MfapiProvider
+from .twelve_data_provider import TwelveDataProvider
 from .provider import InstrumentProvider
 @dataclass(frozen=True)
 class MarketDataFactoryConfig:
     alphavantage_api_key: str|None=None
+    twelve_data_api_key: str|None=None
+    twelve_data_base_url: str="https://api.twelvedata.com"
     request_timeout: float=10.0
 def create_market_data_provider(
     source: str,
@@ -36,24 +39,44 @@ def create_market_data_provider(
             client=client
         )
     if normalized_source=="combined":
-        if not config.alphavantage_api_key:
-            raise ValueError(
-                "Alpha Vantage API key is required"
+        if config.twelve_data_api_key:
+            stock_provider=TwelveDataProvider(
+                api_key=config.twelve_data_api_key,
+                client=UrllibJsonClient(
+                    config.twelve_data_base_url,
+                    timeout=config.request_timeout
+                )
             )
-        stock_client=UrllibJsonClient(
-            "https://www.alphavantage.co",
-            timeout=config.request_timeout
-        )
+            stock_source="twelve_data"
+            fallback_stock_provider=None
+            if config.alphavantage_api_key:
+                fallback_stock_provider=AlphaVantageProvider(
+                    api_key=config.alphavantage_api_key,
+                    client=UrllibJsonClient(
+                        "https://www.alphavantage.co",
+                        timeout=config.request_timeout
+                    )
+                )
+        elif config.alphavantage_api_key:
+            stock_provider=AlphaVantageProvider(
+                api_key=config.alphavantage_api_key,
+                client=UrllibJsonClient(
+                    "https://www.alphavantage.co",
+                    timeout=config.request_timeout
+                )
+            )
+            stock_source="alpha_vantage"
+            fallback_stock_provider=None
+        else:
+            raise ValueError(
+                "A stock market data API key is required"
+            )
         amfi_client=UrllibTextClient(
             timeout=config.request_timeout
         )
         mfapi_client=UrllibJsonClient(
             "https://api.mfapi.in",
             timeout=config.request_timeout
-        )
-        stock_provider=AlphaVantageProvider(
-            api_key=config.alphavantage_api_key,
-            client=stock_client
         )
         mutual_fund_provider=AmfiProvider(
             client=amfi_client
@@ -64,7 +87,9 @@ def create_market_data_provider(
         return CombinedMarketDataProvider(
             stock_provider,
             mutual_fund_provider,
-            mutual_fund_history_provider
+            mutual_fund_history_provider,
+            stock_source=stock_source,
+            fallback_stock_provider=fallback_stock_provider
         )
     raise ValueError(
         f"unsupported market data source: {source}"

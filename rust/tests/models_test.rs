@@ -29,6 +29,9 @@ fn portfolio_response_serializes_expected_values() {
         lower_value: 80.0,
         median_value: 115.0,
         upper_value: 160.0,
+        sample_paths: Vec::new(),
+        historical_dates: Vec::new(),
+        historical_values: Vec::new(),
     };
     let encoded = serde_json::to_string(&response).unwrap();
     assert!(encoded.contains("\"expected_value\":120.0"));

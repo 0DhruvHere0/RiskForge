@@ -41,6 +41,8 @@ def extract_regime_features(
             log_returns,
             ddof=1
         )*np.sqrt(periods_per_year)
+        if log_returns.size>1
+        else 0.0
     )
     running_max=np.maximum.accumulate(prices)
     drawdowns=prices/running_max-1.0

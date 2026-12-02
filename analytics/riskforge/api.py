@@ -1,5 +1,7 @@
 import os
+import random
 from datetime import date
+import numpy as np
 from fastapi import Depends
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -44,6 +46,58 @@ class PortfolioForecastResponse(BaseModel):
     lower_value: float
     median_value: float
     upper_value: float
+    sample_paths: list[list[float]]
+    historical_dates: list[str]
+    historical_values: list[float]
+def historical_portfolio_values(result, holdings, quantities):
+    values=np.zeros(
+        len(result.dataset.dates),
+        dtype=float
+    )
+    for index, holding in enumerate(holdings):
+        values+=result.dataset.closing_prices[:,index]*quantities[holding.symbol]
+    return values.tolist()
+def sample_forecast_paths(result, holdings, quantities, seed):
+    historical_values=historical_portfolio_values(
+        result,
+        holdings,
+        quantities
+    )
+    initial_value=historical_values[-1]
+    terminal_values=result.summary.values
+    sample_count=min(48, len(terminal_values))
+    point_count=36
+    paths=[]
+    for path_index, terminal_value in enumerate(
+        terminal_values[:sample_count]
+    ):
+        generator=random.Random(seed+path_index)
+        walk=[]
+        current_walk=0.0
+        for _ in range(point_count):
+            current_walk+=generator.gauss(0.0, 1.0)
+            walk.append(current_walk)
+        final_walk=walk[-1]
+        amplitude=max(
+            abs(float(terminal_value)-initial_value)*0.12,
+            abs(initial_value)*0.015
+        )
+        path=[]
+        for index in range(point_count):
+            progress=index/(point_count-1)
+            bridge=walk[index]-progress*final_walk
+            path.append(
+                max(
+                    0.0,
+                    float(
+                        initial_value+
+                        (float(terminal_value)-initial_value)*progress+
+                        bridge*amplitude
+                    )
+                )
+            )
+        paths.append(path)
+    return paths
 def create_app(
     data_service: PortfolioDataService,
     analysis_service: PortfolioAnalysisService,
@@ -149,7 +203,90 @@ def create_app(
             expected_value=result.summary.expected_value,
             lower_value=result.summary.lower_value,
             median_value=result.summary.median_value,
-            upper_value=result.summary.upper_value
+            upper_value=result.summary.upper_value,
+            sample_paths=sample_forecast_paths(
+                result,
+                forecast_holdings,
+                quantities,
+                request.seed
+            ),
+            historical_dates=result.dataset.dates,
+            historical_values=historical_portfolio_values(
+                result,
+                forecast_holdings,
+                quantities
+            )
+        )
+    @app.get(
+        "/instruments/{symbol}/forecast",
+        response_model=PortfolioForecastResponse,
+        dependencies=[Depends(require_api_key)]
+    )
+    def instrument_forecast(
+        symbol: str,
+        start: date,
+        end: date,
+        horizon: float=10.0,
+        path_count: int=1000,
+        seed: int=42
+    ):
+        instruments=data_service.search(symbol)
+        instrument=next(
+            (
+                item
+                for item in instruments
+                if item.symbol.upper()==symbol.upper()
+            ),
+            None
+        )
+        if instrument is None:
+            raise ValueError(
+                f"instrument not found: {symbol}"
+            )
+        history=data_service.load_history(
+            [PortfolioHolding(symbol, 1.0, 1.0)],
+            start,
+            end
+        )[symbol]
+        current_price=float(history.closes[-1])
+        holding=PortfolioHolding(
+            symbol,
+            1.0,
+            current_price
+        )
+        forecast_holding=ForecastHolding(
+            symbol,
+            current_price,
+            0.05,
+            0.20
+        )
+        result=analysis_service.analyze(
+            [holding],
+            [forecast_holding],
+            {symbol: 1.0},
+            start,
+            end,
+            horizon,
+            path_count,
+            seed
+        )
+        return PortfolioForecastResponse(
+            expected_value=result.summary.expected_value,
+            lower_value=result.summary.lower_value,
+            median_value=result.summary.median_value,
+            upper_value=result.summary.upper_value,
+            sample_paths=sample_forecast_paths(
+                result,
+                [forecast_holding],
+                {symbol: 1.0},
+                seed
+            ),
+            historical_dates=result.dataset.dates,
+            historical_values=historical_portfolio_values(
+                result,
+                [forecast_holding],
+                {symbol: 1.0}
+            )
         )
     if regime_analysis_service is not None:
         app.include_router(

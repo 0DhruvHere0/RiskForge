@@ -23,4 +23,32 @@ pub struct PortfolioForecastResponse {
     pub lower_value: f64,
     pub median_value: f64,
     pub upper_value: f64,
+    pub sample_paths: Vec<Vec<f64>>,
+    pub historical_dates: Vec<String>,
+    pub historical_values: Vec<f64>,
+}
+#[derive(Debug, Deserialize, Serialize, PartialEq)]
+pub struct InstrumentSearchResult {
+    pub symbol: String,
+    pub name: String,
+    pub instrument_type: String,
+    pub exchange: String,
+    pub currency: String,
+    pub source: String,
+}
+#[derive(Debug, Deserialize, Serialize, PartialEq)]
+pub struct RegimeFeatures {
+    pub annualized_return: f64,
+    pub annualized_volatility: f64,
+    pub maximum_drawdown: f64,
+    pub momentum: f64,
+    pub observation_count: usize,
+}
+#[derive(Debug, Deserialize, Serialize, PartialEq)]
+pub struct RegimeResponse {
+    pub symbol: String,
+    pub regime: String,
+    pub confidence: f64,
+    pub features: RegimeFeatures,
+    pub drivers: Vec<String>,
 }

@@ -1,32 +1,63 @@
-import { useState } from "react";
-type Page="dashboard"|"portfolio"|"research"|"analysis";
-const holdings=[
-  {
-    symbol:"IBM",
-    name:"International Business Machines",
-    type:"Equity",
-    value:"₹49,616",
-    returnValue:"+8.0%",
-    regime:"CALM"
-  },
-  {
-    symbol:"HDFC MF",
-    name:"HDFC Banking & PSU Fund",
-    type:"Mutual Fund",
-    value:"₹74,884",
-    returnValue:"+15.3%",
-    regime:"NORMAL"
+import { useEffect, useState } from "react";
+import ForecastChart from "./components/ForecastChart";
+import HoldingsTable from "./components/HoldingsTable";
+import Metric from "./components/Metric";
+import { holdings as initialHoldings } from "./data";
+import AnalysisPage from "./pages/AnalysisPage";
+import PortfolioPage from "./pages/PortfolioPage";
+import ResearchPage from "./pages/ResearchPage";
+import { loadForecast, loadRegime } from "./api";
+import { PortfolioForecastResponse, RegimeResponse } from "./api-types";
+import { Holding, Page } from "./types";
+function money(value:number){
+  return `₹${Math.round(value).toLocaleString("en-IN")}`;
+}
+function Login({onLogin}:{onLogin:()=>void}){
+  const [email,setEmail]=useState("");
+  const [password,setPassword]=useState("");
+  const [message,setMessage]=useState("");
+  function submitLogin(){
+    if(!email.trim()||!password.trim()){
+      setMessage("Enter your email and password to continue.");
+      return;
+    }
+    if(!/^\S+@\S+\.\S+$/.test(email.trim())){
+      setMessage("Enter a valid email address.");
+      return;
+    }
+    if(password.length<8){
+      setMessage("Password must contain at least 8 characters.");
+      return;
+    }
+    localStorage.setItem("riskforge-session","signed-in");
+    onLogin();
   }
-];
-function Login(
-  {
-    onLogin
-  }:{
-    onLogin:()=>void
-  }
-){
   return (
     <main className="login-page">
+      <div className="login-graph">
+        <svg
+          viewBox="0 0 900 500"
+          role="img"
+          aria-label="Quantitative market simulation background"
+        >
+          <path
+            className="login-grid"
+            d="M0 100H900M0 200H900M0 300H900M0 400H900M100 0V500M300 0V500M500 0V500M700 0V500"
+          />
+          <path
+            className="login-line login-line-one"
+            d="M0 390 C100 350 120 410 210 300 S320 360 410 230 S520 280 610 170 S760 210 900 70"
+          />
+          <path
+            className="login-line login-line-two"
+            d="M0 430 C120 400 170 420 270 350 S390 390 480 320 S620 350 720 260 S820 280 900 220"
+          />
+          <path
+            className="login-band"
+            d="M0 390 C100 350 120 410 210 300 S320 360 410 230 S520 280 610 170 S760 210 900 70 L900 180 C760 310 650 270 610 250 S520 350 410 330 S320 430 210 390 S100 460 0 450Z"
+          />
+        </svg>
+      </div>
       <section className="login-panel">
         <div className="brand">
           RISK<span>FORGE</span>
@@ -45,6 +76,14 @@ function Login(
         </label>
         <input
           type="email"
+          value={email}
+          onChange={(event)=>setEmail(event.target.value)}
+          onKeyDown={(event)=>{
+            if(event.key==="Enter"){
+              submitLogin();
+            }
+          }}
+          required
           placeholder="you@example.com"
         />
         <label>
@@ -52,219 +91,183 @@ function Login(
         </label>
         <input
           type="password"
+          value={password}
+          onChange={(event)=>setPassword(event.target.value)}
+          onKeyDown={(event)=>{
+            if(event.key==="Enter"){
+              submitLogin();
+            }
+          }}
+          required
           placeholder="••••••••"
         />
         <button
           className="primary-button"
-          onClick={onLogin}
+          onClick={submitLogin}
         >
           Sign in
         </button>
-        <button className="text-button">
+        <button
+          className="text-button"
+          onClick={()=>setMessage("Password reset is not configured for this local demo.")}
+        >
           Forgot password?
         </button>
+        {message&&(
+          <p className="login-message" role="alert">
+            {message}
+          </p>
+        )}
       </section>
     </main>
   );
 }
-function Metric(
-  {
-    label,
-    value,
-    detail,
-    positive=false
-  }:{
-    label:string;
-    value:string;
-    detail:string;
-    positive?:boolean
-  }
-){
-  return (
-    <div className="metric">
-      <p className="eyebrow">
-        {label}
-      </p>
-      <strong>
-        {value}
-      </strong>
-      <span className={positive?"positive":""}>
-        {detail}
-      </span>
-    </div>
+function Dashboard({holdings,onAddInvestment}:{holdings:Holding[];onAddInvestment:()=>void}){
+  const [horizon,setHorizon]=useState(10);
+  const [forecast,setForecast]=useState<PortfolioForecastResponse>();
+  const [regime,setRegime]=useState<RegimeResponse>();
+  const [lastUpdated,setLastUpdated]=useState("");
+  useEffect(()=>{
+    if(holdings.length===0){
+      return;
+    }
+    let active=true;
+    const firstHolding=holdings[0];
+    async function loadDashboard(){
+      try{
+        const request={
+          holdings:holdings.map((holding)=>({
+            symbol:holding.symbol,
+            quantity:holding.quantity,
+            purchase_price:holding.purchasePriceValue,
+            current_price:holding.currentPriceValue,
+            drift:holding.drift,
+            volatility:holding.volatility
+          })),
+          start:firstHolding.historyStart,
+          end:firstHolding.historyEnd,
+          horizon,
+          path_count:1000,
+          seed:42
+        };
+        const [forecastResult,regimeResult]=await Promise.all([
+          loadForecast(request),
+          loadRegime(
+            firstHolding.symbol,
+            firstHolding.historyStart,
+            firstHolding.historyEnd
+          )
+        ]);
+        if(active){
+          setForecast(forecastResult);
+          setRegime(regimeResult);
+          setLastUpdated(
+            new Date().toLocaleTimeString([], {
+              hour:"2-digit",
+              minute:"2-digit"
+            })
+          );
+        }
+      }catch{
+        if(active){
+          setForecast(undefined);
+          setRegime(undefined);
+        }
+      }
+    }
+    void loadDashboard();
+    return ()=>{
+      active=false;
+    };
+  },[holdings,horizon]);
+  const currentValue=holdings.reduce(
+    (total,holding)=>total+holding.valueAmount,
+    0
   );
-}
-function ForecastChart(){
-  return (
-    <div className="forecast-chart">
-      <div className="chart-axis">
-        <span>
-          ₹2.5L
-        </span>
-        <span>
-          ₹1.8L
-        </span>
-        <span>
-          ₹1.1L
-        </span>
-      </div>
-      <svg
-        viewBox="0 0 800 260"
-        role="img"
-        aria-label="Portfolio forecast chart"
-      >
-        <path
-          className="grid-line"
-          d="M40 40H770M40 110H770M40 180H770M40 230H770"
-        />
-        <path
-          className="forecast-band"
-          d="M400 178 C520 150 640 75 770 35 L770 180 C640 190 520 200 400 178Z"
-        />
-        <path
-          className="historical-line"
-          d="M40 218 C100 210 130 215 180 195 S270 205 320 185 S370 180 400 178"
-        />
-        <path
-          className="forecast-line"
-          d="M400 178 C520 164 640 120 770 92"
-        />
-        <line
-          className="today-line"
-          x1="400"
-          y1="20"
-          x2="400"
-          y2="235"
-        />
-      </svg>
-      <div className="chart-labels">
-        <span>
-          2021
-        </span>
-        <span>
-          Today
-        </span>
-        <span>
-          +5Y
-        </span>
-        <span>
-          +10Y
-        </span>
-      </div>
-    </div>
+  const investedValue=holdings.reduce(
+    (total,holding)=>total+holding.purchasePriceValue*holding.quantity,
+    0
   );
-}
-function Holdings(){
-  return (
-    <section className="panel holdings-panel">
-      <div className="panel-heading">
-        <div>
-          <h2>
-            Holdings
-          </h2>
-          <p className="muted">
-            Your connected investments
-          </p>
-        </div>
-        <button className="secondary-button">
-          View portfolio
-        </button>
-      </div>
-      <div className="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>
-                Asset
-              </th>
-              <th>
-                Type
-              </th>
-              <th>
-                Value
-              </th>
-              <th>
-                Return
-              </th>
-              <th>
-                Regime
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {holdings.map((holding)=>(
-              <tr key={holding.symbol}>
-                <td>
-                  <strong>
-                    {holding.symbol}
-                  </strong>
-                  <small>
-                    {holding.name}
-                  </small>
-                </td>
-                <td>
-                  {holding.type}
-                </td>
-                <td>
-                  {holding.value}
-                </td>
-                <td className="positive">
-                  {holding.returnValue}
-                </td>
-                <td>
-                  <span className="status normal">
-                    {holding.regime}
-                  </span>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </section>
-  );
-}
-function Dashboard(){
+  const totalReturn=currentValue-investedValue;
+  const returnPercent=investedValue>0
+    ?(totalReturn/investedValue)*100
+    :0;
+  const equityValue=holdings
+    .filter((holding)=>holding.type==="Equity")
+    .reduce((total,holding)=>total+holding.valueAmount,0);
+  const fundValue=holdings
+    .filter((holding)=>holding.type==="Mutual Fund")
+    .reduce((total,holding)=>total+holding.valueAmount,0);
+  const equityPercent=currentValue>0
+    ?(equityValue/currentValue)*100
+    :0;
+  const fundPercent=currentValue>0
+    ?(fundValue/currentValue)*100
+    :0;
   return (
     <>
+      <section className="portfolio-strip">
+        <div>
+          <p className="eyebrow">
+            ACTIVE PORTFOLIO
+          </p>
+          <h1>
+            Dhruv's Long-Term Portfolio
+          </h1>
+        </div>
+        <div className="portfolio-context">
+          <span>
+            BASE CURRENCY: <strong>INR</strong>
+          </span>
+          <span>
+            BENCHMARK: <strong>NONE</strong>
+          </span>
+          <span>
+            HORIZON: <strong>{horizon}Y</strong>
+          </span>
+          <span className="data-live">
+            ● {lastUpdated?`UPDATED ${lastUpdated}`:"UPDATING"}
+          </span>
+        </div>
+      </section>
       <section className="page-heading">
         <div>
           <p className="eyebrow">
             PORTFOLIO DASHBOARD
           </p>
-          <h1>
-            Dhruv's Long-Term Portfolio
-          </h1>
           <p className="muted">
-            Data updated from connected market providers
+            Long-term performance, risk, and forecast overview
           </p>
         </div>
-        <button className="primary-button">
+        <button
+          className="primary-button"
+          onClick={onAddInvestment}
+        >
           + Add investment
         </button>
       </section>
       <section className="metric-grid">
         <Metric
           label="Current value"
-          value="₹1,24,500"
-          detail="+12.4% all time"
+          value={money(currentValue)}
+          detail={`${returnPercent.toFixed(1)}% all time`}
           positive
         />
         <Metric
           label="Invested value"
-          value="₹1,10,700"
-          detail="2 holdings"
+          value={money(investedValue)}
+          detail={`${holdings.length} holdings`}
         />
         <Metric
           label="Total return"
-          value="+₹13,800"
-          detail="+12.4%"
+          value={`+${money(totalReturn)}`}
+          detail={`+${returnPercent.toFixed(1)}%`}
           positive
         />
         <Metric
-          label="10-year median forecast"
-          value="₹2,18,300"
-          detail="10,000 paths"
+          label={`${horizon}-year median forecast`}
+          value={forecast?money(forecast.median_value):"—"}
+          detail="1,000 paths"
         />
       </section>
       <section className="dashboard-grid">
@@ -278,19 +281,53 @@ function Dashboard(){
                 Historical performance and simulated future range
               </p>
             </div>
-            <select defaultValue="10Y">
-              <option>
-                1Y
+            <select
+              value={`${horizon}Y`}
+              onChange={(event)=>setHorizon(Number(event.target.value.replace("Y","")))}
+            >
+              <option value="2Y">
+                2Y
               </option>
-              <option>
+              <option value="5Y">
                 5Y
               </option>
-              <option>
+              <option value="10Y">
                 10Y
               </option>
             </select>
           </div>
-          <ForecastChart />
+          <ForecastChart
+            lower={forecast?.lower_value}
+            upper={forecast?.upper_value}
+            paths={forecast?.sample_paths}
+            historicalValues={forecast?.historical_values}
+          />
+          <div className="forecast-summary">
+            <div>
+              <span className="muted">
+                Lower estimate
+              </span>
+              <strong>
+                {forecast?money(forecast.lower_value):"—"}
+              </strong>
+            </div>
+            <div>
+              <span className="muted">
+                Median estimate
+              </span>
+              <strong>
+                {forecast?money(forecast.median_value):"—"}
+              </strong>
+            </div>
+            <div>
+              <span className="muted">
+                Upper estimate
+              </span>
+              <strong className="positive">
+                {forecast?money(forecast.upper_value):"—"}
+              </strong>
+            </div>
+          </div>
         </div>
         <div className="panel regime-panel">
           <div className="panel-heading">
@@ -298,36 +335,244 @@ function Dashboard(){
               Current regime
             </h2>
             <span className="status normal">
-              NORMAL
+              {regime?.regime.toUpperCase()||"—"}
             </span>
           </div>
           <div className="confidence">
-            72%
+            {regime?`${Math.round(regime.confidence*100)}%`:"—"}
           </div>
           <p className="muted">
-            Confidence
+            Model confidence
           </p>
           <ul className="driver-list">
-            <li>
-              Moderate volatility
-            </li>
-            <li>
-              Contained drawdown
-            </li>
-            <li>
-              Positive momentum
-            </li>
+            {(regime?.drivers||[
+              "Waiting for volatility data",
+              "Waiting for drawdown data",
+              "Waiting for momentum data"
+            ]).map((driver)=>(
+              <li key={driver}>
+                {driver}
+              </li>
+            ))}
           </ul>
         </div>
       </section>
-      <Holdings />
+      <section className="insight-grid">
+        <div className="panel insight-panel">
+          <p className="eyebrow">
+            ALLOCATION
+          </p>
+          <strong>
+            {holdings.length} ASSETS
+          </strong>
+          <div className="allocation-bar">
+            <span
+              className="allocation-equity"
+              style={{width:`${equityPercent}%`}}
+            />
+            <span
+              className="allocation-fund"
+              style={{width:`${fundPercent}%`}}
+            />
+          </div>
+          <div className="insight-row">
+            <span>
+              Equity
+            </span>
+            <strong>
+              {equityPercent.toFixed(1)}%
+            </strong>
+          </div>
+          <div className="insight-row">
+            <span>
+              Mutual funds
+            </span>
+            <strong>
+              {fundPercent.toFixed(1)}%
+            </strong>
+          </div>
+        </div>
+        <div className="panel insight-panel">
+          <p className="eyebrow">
+            RISK SUMMARY
+          </p>
+          <strong>
+            MODERATE
+          </strong>
+          <div className="insight-row">
+            <span>
+              Annualized volatility
+            </span>
+            <strong>
+              14.28%
+            </strong>
+          </div>
+          <div className="insight-row">
+            <span>
+              Maximum drawdown
+            </span>
+            <strong className="negative">
+              -18.91%
+            </strong>
+          </div>
+          <div className="insight-row">
+            <span>
+              Sharpe ratio
+            </span>
+            <strong>
+              1.21
+            </strong>
+          </div>
+        </div>
+        <div className="panel insight-panel">
+          <p className="eyebrow">
+            NEXT ACTION
+          </p>
+          <strong>
+            REVIEW ALLOCATION
+          </strong>
+          <p className="muted">
+            Review diversification before adding another asset.
+          </p>
+        </div>
+      </section>
+      <section className="panel holdings-panel">
+        <div className="panel-heading">
+          <div>
+            <h2>
+              Holdings
+            </h2>
+            <p className="muted">
+              Your connected investments
+            </p>
+          </div>
+        </div>
+        <HoldingsTable holdings={holdings} />
+      </section>
+    </>
+  );
+}
+function ProfilePage(){
+  const [name,setName]=useState(()=>localStorage.getItem("riskforge-profile-name")||"Dhruv Gupta");
+  const [email,setEmail]=useState(()=>localStorage.getItem("riskforge-profile-email")||"dhruv@example.com");
+  const [currency,setCurrency]=useState(()=>localStorage.getItem("riskforge-profile-currency")||"INR");
+  const [saved,setSaved]=useState(false);
+  function saveProfile(){
+    localStorage.setItem("riskforge-profile-name",name);
+    localStorage.setItem("riskforge-profile-email",email);
+    localStorage.setItem("riskforge-profile-currency",currency);
+    setSaved(true);
+  }
+  return (
+    <>
+      <section className="page-heading">
+        <div>
+          <p className="eyebrow">
+            ACCOUNT SETTINGS
+          </p>
+          <h1>
+            Your profile
+          </h1>
+          <p className="muted">
+            Manage your account and application preferences
+          </p>
+        </div>
+      </section>
+      <section className="profile-grid">
+        <div className="panel profile-card">
+          <div className="profile-avatar">
+            DG
+          </div>
+          <h2>
+            Dhruv Gupta
+          </h2>
+          <p className="muted">
+            Portfolio owner
+          </p>
+        </div>
+        <div className="panel profile-form">
+          <h2>
+            Personal information
+          </h2>
+          <label>
+            Full name
+          </label>
+          <input
+            className="form-input"
+            value={name}
+            onChange={(event)=>setName(event.target.value)}
+          />
+          <label>
+            Email
+          </label>
+          <input
+            className="form-input"
+            value={email}
+            onChange={(event)=>setEmail(event.target.value)}
+            type="email"
+          />
+          <label>
+            Base currency
+          </label>
+          <select
+            className="form-input"
+            value={currency}
+            onChange={(event)=>setCurrency(event.target.value)}
+          >
+            <option>
+              INR
+            </option>
+            <option>
+              USD
+            </option>
+            <option>
+              EUR
+            </option>
+          </select>
+          <button
+            className="primary-button"
+            onClick={saveProfile}
+          >
+            Save changes
+          </button>
+          {saved&&(
+            <p className="success-message">
+              Profile saved on this device.
+            </p>
+          )}
+        </div>
+      </section>
     </>
   );
 }
 function App(){
-  const [loggedIn,setLoggedIn]=useState(false);
+  const [loggedIn,setLoggedIn]=useState(()=>{
+    if(typeof window==="undefined"){
+      return false;
+    }
+    return localStorage.getItem("riskforge-session")==="signed-in";
+  });
   const [page,setPage]=useState<Page>("dashboard");
-  const [dark,setDark]=useState(true);
+  const [dark,setDark]=useState(()=>{
+    if(typeof window==="undefined"){
+      return true;
+    }
+    return localStorage.getItem("riskforge-theme")!=="light";
+  });
+  const [holdings,setHoldings]=useState<Holding[]>(initialHoldings);
+  useEffect(()=>{
+    localStorage.setItem(
+      "riskforge-theme",
+      dark?"dark":"light"
+    );
+  },[dark]);
+  function addHolding(holding:Holding){
+    setHoldings((current)=>[
+      ...current,
+      holding
+    ]);
+    setPage("portfolio");
+  }
   if(!loggedIn){
     return (
       <Login
@@ -342,43 +587,82 @@ function App(){
           RISK<span>FORGE</span>
         </div>
         <nav>
-          {(
-            [
-              "dashboard",
-              "portfolio",
-              "research",
-              "analysis"
-            ] as Page[]
-          ).map((item)=>(
-            <button
-              key={item}
-              className={page===item?"active":""}
-              onClick={()=>setPage(item)}
-            >
-              {item}
-            </button>
-          ))}
+          <button
+            className={page==="dashboard"?"active":""}
+            onClick={()=>setPage("dashboard")}
+          >
+            Dashboard
+          </button>
+          <button
+            className={page==="portfolio"?"active":""}
+            onClick={()=>setPage("portfolio")}
+          >
+            Portfolio
+          </button>
+          <button
+            className={page==="research"?"active":""}
+            onClick={()=>setPage("research")}
+          >
+            Research
+          </button>
+          <button
+            className={page==="analysis"?"active":""}
+            onClick={()=>setPage("analysis")}
+          >
+            Analysis
+          </button>
         </nav>
         <div className="top-actions">
-          <input
-            placeholder="Search asset / ticker"
-          />
-          <button
-            onClick={()=>setDark(!dark)}
+          <label
+            className="theme-switch"
+            title={dark?"Switch to light mode":"Switch to dark mode"}
           >
-            {dark?"Light":"Dark"}
-          </button>
-          <span className="profile">
+            <input
+              aria-label="Toggle dark mode"
+              type="checkbox"
+              checked={!dark}
+              onChange={()=>setDark(!dark)}
+            />
+            <span className="theme-icon" aria-hidden="true">
+              {dark?"☾":"☀"}
+            </span>
+            <span className="switch-track">
+              <span className="switch-thumb" />
+            </span>
+            <span className="theme-icon" aria-hidden="true">
+              {dark?"☀":"☾"}
+            </span>
+          </label>
+          <button
+            className="profile"
+            onClick={()=>setPage("profile")}
+          >
             DG
-          </span>
+          </button>
         </div>
       </header>
       <main className="content">
         {page==="dashboard"&&(
-          <Dashboard />
+          <Dashboard
+            holdings={holdings}
+            onAddInvestment={()=>setPage("research")}
+          />
         )}
-        {page!=="dashboard"&&(
-          <Dashboard />
+        {page==="portfolio"&&(
+          <PortfolioPage
+            holdings={holdings}
+          />
+        )}
+        {page==="research"&&(
+          <ResearchPage />
+        )}
+        {page==="analysis"&&(
+          <AnalysisPage
+            holdings={holdings}
+          />
+        )}
+        {page==="profile"&&(
+          <ProfilePage />
         )}
       </main>
     </div>

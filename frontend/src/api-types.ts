@@ -1,0 +1,47 @@
+export interface InstrumentSearchResult {
+  symbol:string;
+  name:string;
+  instrument_type:string;
+  exchange:string;
+  currency:string;
+  source:string;
+}
+export interface RegimeFeatures {
+  annualized_return:number;
+  annualized_volatility:number;
+  maximum_drawdown:number;
+  momentum:number;
+  observation_count:number;
+}
+export interface RegimeResponse {
+  symbol:string;
+  regime:"calm"|"normal"|"stressed";
+  confidence:number;
+  features:RegimeFeatures;
+  drivers:string[];
+}
+export interface ForecastHoldingRequest {
+  symbol:string;
+  quantity:number;
+  purchase_price:number;
+  current_price:number;
+  drift:number;
+  volatility:number;
+}
+export interface PortfolioForecastRequest {
+  holdings:ForecastHoldingRequest[];
+  start:string;
+  end:string;
+  horizon:number;
+  path_count:number;
+  seed:number;
+}
+export interface PortfolioForecastResponse {
+  expected_value:number;
+  lower_value:number;
+  median_value:number;
+  upper_value:number;
+  sample_paths:number[][];
+  historical_dates:string[];
+  historical_values:number[];
+}

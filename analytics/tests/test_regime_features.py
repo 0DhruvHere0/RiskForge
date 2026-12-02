@@ -27,6 +27,16 @@ def test_extract_regime_features_has_no_drawdown_for_rising_prices():
     assert result.momentum==pytest.approx(
         0.03
     )
+def test_extract_regime_features_handles_two_prices():
+    result=extract_regime_features(
+        np.asarray(
+            [100.0, 101.0]
+        )
+    )
+    assert np.isfinite(
+        result.annualized_volatility
+    )
+    assert result.annualized_volatility==0.0
 def test_extract_regime_features_rejects_invalid_prices():
     with pytest.raises(ValueError):
         extract_regime_features(

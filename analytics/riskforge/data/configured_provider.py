@@ -22,6 +22,13 @@ class ConfiguredMarketDataProvider:
             alphavantage_api_key=os.getenv(
                 "ALPHAVANTAGE_API_KEY"
             ),
+            twelve_data_api_key=os.getenv(
+                "TWELVEDATA_API_KEY"
+            ),
+            twelve_data_base_url=os.getenv(
+                "TWELVEDATA_BASE_URL",
+                "https://api.twelvedata.com"
+            ),
             request_timeout=request_timeout
         )
         self._provider=create_market_data_provider(

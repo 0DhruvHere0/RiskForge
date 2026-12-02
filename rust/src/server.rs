@@ -1,28 +1,56 @@
 use crate::client::AnalyticsClient;
 use crate::errors::ErrorResponse;
 use crate::health_response;
+use crate::models::InstrumentSearchResult;
 use crate::models::PortfolioForecastRequest;
 use crate::models::PortfolioForecastResponse;
+use crate::models::RegimeResponse;
 use crate::validation::validate_forecast_request;
 use crate::HealthResponse;
+use axum::extract::Path;
+use axum::extract::Query;
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum::routing::get;
 use axum::routing::post;
 use axum::Json;
 use axum::Router;
+use serde::Deserialize;
 use std::sync::Arc;
+use tower_http::cors::CorsLayer;
 use tower_http::trace::TraceLayer;
+#[derive(Debug, Deserialize)]
+struct SearchQuery {
+    query: String,
+}
+#[derive(Debug, Deserialize)]
+struct RegimeQuery {
+    start: String,
+    end: String,
+}
+#[derive(Debug, Deserialize)]
+struct AssetForecastQuery {
+    start: String,
+    end: String,
+    horizon: f64,
+    path_count: usize,
+    seed: u64,
+}
 pub fn router() -> Router {
     Router::new()
         .route("/health", get(health))
+        .layer(CorsLayer::permissive())
         .layer(TraceLayer::new_for_http())
 }
 pub fn router_with_client(client: AnalyticsClient) -> Router {
     Router::new()
         .route("/health", get(health))
         .route("/ready", get(ready))
+        .route("/instruments/search", get(search_instruments))
+        .route("/instruments/{symbol}/regime", get(regime))
+        .route("/instruments/{symbol}/forecast", get(asset_forecast))
         .route("/portfolio/forecast", post(forecast))
+        .layer(CorsLayer::permissive())
         .layer(TraceLayer::new_for_http())
         .with_state(Arc::new(client))
 }
@@ -38,6 +66,57 @@ async fn ready(
             Json(ErrorResponse::bad_gateway("analytics service unavailable")),
         )
     })?;
+    Ok(Json(response))
+}
+async fn search_instruments(
+    State(client): State<Arc<AnalyticsClient>>,
+    Query(params): Query<SearchQuery>,
+) -> Result<Json<Vec<InstrumentSearchResult>>, (StatusCode, Json<ErrorResponse>)> {
+    let response = client.search(&params.query).await.map_err(|_| {
+        (
+            StatusCode::BAD_GATEWAY,
+            Json(ErrorResponse::bad_gateway("analytics service unavailable")),
+        )
+    })?;
+    Ok(Json(response))
+}
+async fn regime(
+    State(client): State<Arc<AnalyticsClient>>,
+    Path(symbol): Path<String>,
+    Query(params): Query<RegimeQuery>,
+) -> Result<Json<RegimeResponse>, (StatusCode, Json<ErrorResponse>)> {
+    let response = client
+        .regime(&symbol, &params.start, &params.end)
+        .await
+        .map_err(|_| {
+            (
+                StatusCode::BAD_GATEWAY,
+                Json(ErrorResponse::bad_gateway("analytics service unavailable")),
+            )
+        })?;
+    Ok(Json(response))
+}
+async fn asset_forecast(
+    State(client): State<Arc<AnalyticsClient>>,
+    Path(symbol): Path<String>,
+    Query(params): Query<AssetForecastQuery>,
+) -> Result<Json<PortfolioForecastResponse>, (StatusCode, Json<ErrorResponse>)> {
+    let response = client
+        .asset_forecast(
+            &symbol,
+            &params.start,
+            &params.end,
+            params.horizon,
+            params.path_count,
+            params.seed,
+        )
+        .await
+        .map_err(|_| {
+            (
+                StatusCode::BAD_GATEWAY,
+                Json(ErrorResponse::bad_gateway("analytics service unavailable")),
+            )
+        })?;
     Ok(Json(response))
 }
 async fn forecast(
