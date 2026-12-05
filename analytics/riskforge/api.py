@@ -20,6 +20,8 @@ from .regime_analysis import RegimeAnalysisService
 from .regime_api import create_regime_router
 from .security import allowed_origins
 from .security import require_api_key
+from .auth_api import create_auth_router
+from .database import create_default_session_factory
 class HoldingRequest(BaseModel):
     symbol: str
     quantity: float=Field(gt=0.0)
@@ -101,7 +103,8 @@ def sample_forecast_paths(result, holdings, quantities, seed):
 def create_app(
     data_service: PortfolioDataService,
     analysis_service: PortfolioAnalysisService,
-    regime_analysis_service: RegimeAnalysisService|None=None
+    regime_analysis_service=None,
+    session_factory=None
 ):
     production=os.getenv(
         "RISKFORGE_ENV",
@@ -113,6 +116,15 @@ def create_app(
         docs_url=None if production else "/docs",
         redoc_url=None if production else "/redoc",
         openapi_url=None if production else "/openapi.json"
+    )
+    selected_session_factory=(
+        session_factory
+        or create_default_session_factory()
+    )
+    app.include_router(
+        create_auth_router(
+            selected_session_factory
+        )
     )
     configure_logging()
     app.add_middleware(

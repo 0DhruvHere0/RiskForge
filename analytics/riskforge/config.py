@@ -56,3 +56,38 @@ def load_database_config():
             "true"
         ).lower()=="true"
     )
+@dataclass(frozen=True)
+class AuthConfig:
+    jwt_secret: str
+    access_token_minutes: int
+    jwt_algorithm: str
+def load_auth_config():
+    environment=os.getenv(
+        "RISKFORGE_ENV",
+        "development"
+    ).lower()
+    secret=os.getenv(
+        "RISKFORGE_JWT_SECRET",
+        ""
+    ).strip()
+    access_token_minutes=int(
+        os.getenv(
+            "RISKFORGE_ACCESS_TOKEN_MINUTES",
+            "60"
+        )
+    )
+    if environment=="production" and len(secret)<32:
+        raise ValueError(
+            "RISKFORGE_JWT_SECRET must contain at least 32 characters in production"
+        )
+    if access_token_minutes<=0:
+        raise ValueError(
+            "RISKFORGE_ACCESS_TOKEN_MINUTES must be positive"
+        )
+    if not secret:
+        secret="development-only-riskforge-secret"
+    return AuthConfig(
+        jwt_secret=secret,
+        access_token_minutes=access_token_minutes,
+        jwt_algorithm="HS256"
+    )

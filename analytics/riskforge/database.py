@@ -32,3 +32,7 @@ def get_session(
         yield session
     finally:
         session.close()
+def create_default_session_factory():
+    return create_session_factory(
+        create_database_engine()
+    )
