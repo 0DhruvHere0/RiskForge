@@ -8,10 +8,22 @@ class MarketDataConfig:
     twelve_data_api_key: str
     alphavantage_base_url: str
     twelve_data_base_url: str
+@dataclass(frozen=True)
+class DatabaseConfig:
+    database_url: str
+    pool_size: int
+    max_overflow: int
+    pool_pre_ping: bool
 def load_market_data_config():
     return MarketDataConfig(
-        os.getenv("ALPHAVANTAGE_API_KEY", ""),
-        os.getenv("TWELVEDATA_API_KEY", ""),
+        os.getenv(
+            "ALPHAVANTAGE_API_KEY",
+            ""
+        ),
+        os.getenv(
+            "TWELVEDATA_API_KEY",
+            ""
+        ),
         os.getenv(
             "ALPHAVANTAGE_BASE_URL",
             "https://www.alphavantage.co"
@@ -20,4 +32,27 @@ def load_market_data_config():
             "TWELVEDATA_BASE_URL",
             "https://api.twelvedata.com"
         )
+    )
+def load_database_config():
+    return DatabaseConfig(
+        database_url=os.getenv(
+            "RISKFORGE_DATABASE_URL",
+            "postgresql+psycopg://riskforge:riskforge@127.0.0.1:5432/riskforge"
+        ),
+        pool_size=int(
+            os.getenv(
+                "RISKFORGE_DATABASE_POOL_SIZE",
+                "5"
+            )
+        ),
+        max_overflow=int(
+            os.getenv(
+                "RISKFORGE_DATABASE_MAX_OVERFLOW",
+                "10"
+            )
+        ),
+        pool_pre_ping=os.getenv(
+            "RISKFORGE_DATABASE_POOL_PRE_PING",
+            "true"
+        ).lower()=="true"
     )
