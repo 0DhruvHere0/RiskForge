@@ -1,0 +1,262 @@
+"""create initial RiskForge schema"""
+from alembic import op
+import sqlalchemy as sa
+revision="0001_initial_schema"
+down_revision=None
+branch_labels=None
+depends_on=None
+def upgrade():
+    op.create_table(
+        "users",
+        sa.Column("id", sa.Integer(), primary_key=True),
+        sa.Column("email", sa.String(320), nullable=False),
+        sa.Column("password_hash", sa.String(255)),
+        sa.Column("display_name", sa.String(120)),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            nullable=False
+        ),
+        sa.Column(
+            "updated_at",
+            sa.DateTime(timezone=True),
+            nullable=False
+        ),
+        sa.UniqueConstraint(
+            "email",
+            name="uq_users_email"
+        )
+    )
+    op.create_index(
+        "ix_users_email",
+        "users",
+        ["email"],
+        unique=True
+    )
+    op.create_table(
+        "portfolios",
+        sa.Column("id", sa.Integer(), primary_key=True),
+        sa.Column(
+            "user_id",
+            sa.Integer(),
+            sa.ForeignKey(
+                "users.id",
+                ondelete="CASCADE"
+            ),
+            nullable=False
+        ),
+        sa.Column("name", sa.String(120), nullable=False),
+        sa.Column(
+            "base_currency",
+            sa.String(3),
+            nullable=False,
+            server_default="INR"
+        ),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            nullable=False
+        ),
+        sa.Column(
+            "updated_at",
+            sa.DateTime(timezone=True),
+            nullable=False
+        )
+    )
+    op.create_index(
+        "ix_portfolios_user_id",
+        "portfolios",
+        ["user_id"]
+    )
+    op.create_table(
+        "holdings",
+        sa.Column("id", sa.Integer(), primary_key=True),
+        sa.Column(
+            "portfolio_id",
+            sa.Integer(),
+            sa.ForeignKey(
+                "portfolios.id",
+                ondelete="CASCADE"
+            ),
+            nullable=False
+        ),
+        sa.Column("symbol", sa.String(32), nullable=False),
+        sa.Column("instrument_type", sa.String(32), nullable=False),
+        sa.Column(
+            "quantity",
+            sa.Numeric(24, 8),
+            nullable=False
+        ),
+        sa.Column(
+            "purchase_price",
+            sa.Numeric(24, 8),
+            nullable=False
+        ),
+        sa.Column("currency", sa.String(3), nullable=False),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            nullable=False
+        ),
+        sa.Column(
+            "updated_at",
+            sa.DateTime(timezone=True),
+            nullable=False
+        ),
+        sa.UniqueConstraint(
+            "portfolio_id",
+            "symbol",
+            name="uq_holdings_portfolio_symbol"
+        )
+    )
+    op.create_index(
+        "ix_holdings_portfolio_id",
+        "holdings",
+        ["portfolio_id"]
+    )
+    op.create_table(
+        "user_preferences",
+        sa.Column("id", sa.Integer(), primary_key=True),
+        sa.Column(
+            "user_id",
+            sa.Integer(),
+            sa.ForeignKey(
+                "users.id",
+                ondelete="CASCADE"
+            ),
+            nullable=False
+        ),
+        sa.Column(
+            "theme",
+            sa.String(16),
+            nullable=False,
+            server_default="dark"
+        ),
+        sa.Column(
+            "default_horizon_years",
+            sa.Integer(),
+            nullable=False,
+            server_default="10"
+        ),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            nullable=False
+        ),
+        sa.Column(
+            "updated_at",
+            sa.DateTime(timezone=True),
+            nullable=False
+        ),
+        sa.UniqueConstraint(
+            "user_id",
+            name="uq_user_preferences_user_id"
+        )
+    )
+    op.create_table(
+        "broker_connections",
+        sa.Column("id", sa.Integer(), primary_key=True),
+        sa.Column(
+            "user_id",
+            sa.Integer(),
+            sa.ForeignKey(
+                "users.id",
+                ondelete="CASCADE"
+            ),
+            nullable=False
+        ),
+        sa.Column("provider", sa.String(32), nullable=False),
+        sa.Column(
+            "external_account_id",
+            sa.String(128),
+            nullable=False
+        ),
+        sa.Column(
+            "encrypted_access_token",
+            sa.String(4096)
+        ),
+        sa.Column(
+            "token_expires_at",
+            sa.DateTime(timezone=True)
+        ),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            nullable=False
+        ),
+        sa.Column(
+            "updated_at",
+            sa.DateTime(timezone=True),
+            nullable=False
+        ),
+        sa.UniqueConstraint(
+            "user_id",
+            "provider",
+            "external_account_id",
+            name="uq_broker_connections_account"
+        )
+    )
+    op.create_index(
+        "ix_broker_connections_user_id",
+        "broker_connections",
+        ["user_id"]
+    )
+    op.create_table(
+        "saved_analyses",
+        sa.Column("id", sa.Integer(), primary_key=True),
+        sa.Column(
+            "user_id",
+            sa.Integer(),
+            sa.ForeignKey(
+                "users.id",
+                ondelete="CASCADE"
+            ),
+            nullable=False
+        ),
+        sa.Column(
+            "portfolio_id",
+            sa.Integer(),
+            sa.ForeignKey(
+                "portfolios.id",
+                ondelete="SET NULL"
+            )
+        ),
+        sa.Column("analysis_type", sa.String(64), nullable=False),
+        sa.Column(
+            "request_payload",
+            sa.JSON(),
+            nullable=False
+        ),
+        sa.Column(
+            "response_payload",
+            sa.JSON(),
+            nullable=False
+        ),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            nullable=False
+        ),
+        sa.Column(
+            "updated_at",
+            sa.DateTime(timezone=True),
+            nullable=False
+        )
+    )
+    op.create_index(
+        "ix_saved_analyses_user_id",
+        "saved_analyses",
+        ["user_id"]
+    )
+    op.create_index(
+        "ix_saved_analyses_portfolio_id",
+        "saved_analyses",
+        ["portfolio_id"]
+    )
+def downgrade():
+    op.drop_table("saved_analyses")
+    op.drop_table("broker_connections")
+    op.drop_table("user_preferences")
+    op.drop_table("holdings")
+    op.drop_table("portfolios")
+    op.drop_table("users")
