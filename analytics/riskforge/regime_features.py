@@ -24,6 +24,10 @@ def extract_regime_features(
         raise ValueError(
             "closing_prices must be positive"
         )
+    if not np.isfinite(periods_per_year):
+        raise ValueError(
+            "periods_per_year must be finite"
+        )
     if periods_per_year<=0.0:
         raise ValueError(
             "periods_per_year must be positive"

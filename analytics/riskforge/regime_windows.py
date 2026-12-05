@@ -22,6 +22,22 @@ def build_regime_feature_windows(
         raise ValueError(
             "closing_prices must contain at least window values"
         )
+    if not np.all(np.isfinite(prices)):
+        raise ValueError(
+            "closing_prices must contain finite values"
+        )
+    if np.any(prices<=0.0):
+        raise ValueError(
+            "closing_prices must be positive"
+        )
+    if not np.isfinite(periods_per_year):
+        raise ValueError(
+            "periods_per_year must be finite"
+        )
+    if periods_per_year<=0.0:
+        raise ValueError(
+            "periods_per_year must be positive"
+        )
     return [
         extract_regime_features(
             prices[index-window:index],

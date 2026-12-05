@@ -12,6 +12,18 @@ class MarketRegimeService:
         periods_per_year: float=252.0,
         window: int=60
     ):
+        if not np.isfinite(periods_per_year):
+            raise ValueError(
+                "periods_per_year must be finite"
+            )
+        if periods_per_year<=0.0:
+            raise ValueError(
+                "periods_per_year must be positive"
+            )
+        if window<2:
+            raise ValueError(
+                "window must be at least 2"
+            )
         self._classifier=classifier or MarketRegimeClassifier()
         self._learned_model=learned_model or LearnedRegimeModel()
         self._periods_per_year=periods_per_year

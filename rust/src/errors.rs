@@ -1,5 +1,6 @@
+use serde::Deserialize;
 use serde::Serialize;
-#[derive(Debug, Serialize, PartialEq)]
+#[derive(Debug, Deserialize, Serialize, PartialEq)]
 pub struct ErrorResponse {
     pub error: String,
     pub message: String,

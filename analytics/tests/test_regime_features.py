@@ -52,3 +52,19 @@ def test_extract_regime_features_rejects_invalid_prices():
                 [[100.0, 101.0]]
             )
         )
+def test_extract_regime_features_rejects_non_finite_prices():
+    with pytest.raises(ValueError):
+        extract_regime_features(
+            np.asarray([100.0, np.nan, 102.0])
+        )
+def test_extract_regime_features_rejects_invalid_periods():
+    with pytest.raises(ValueError):
+        extract_regime_features(
+            np.asarray([100.0, 101.0]),
+            periods_per_year=0.0
+        )
+    with pytest.raises(ValueError):
+        extract_regime_features(
+            np.asarray([100.0, 101.0]),
+            periods_per_year=np.inf
+        )

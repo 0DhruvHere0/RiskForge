@@ -1,13 +1,38 @@
+use crate::errors::ErrorResponse;
 use crate::models::InstrumentSearchResult;
 use crate::models::PortfolioForecastRequest;
 use crate::models::PortfolioForecastResponse;
 use crate::models::RegimeResponse;
 use reqwest::Client;
+use serde::de::DeserializeOwned;
+use serde::Deserialize;
 #[derive(Clone)]
 pub struct AnalyticsClient {
     client: Client,
     base_url: String,
     api_key: Option<String>,
+}
+#[derive(Debug)]
+pub enum AnalyticsClientError {
+    Transport(reqwest::Error),
+    Upstream {
+        status: u16,
+        body: Option<ErrorResponse>,
+        detail: Option<String>,
+    },
+    Decode(reqwest::Error),
+}
+impl AnalyticsClientError {
+    pub fn status_code(&self) -> Option<u16> {
+        match self {
+            Self::Upstream { status, .. } => Some(*status),
+            _ => None,
+        }
+    }
+}
+#[derive(Debug, Deserialize)]
+struct DetailResponse {
+    detail: Option<String>,
 }
 impl AnalyticsClient {
     pub fn new(base_url: impl Into<String>, api_key: Option<String>) -> Self {
@@ -26,18 +51,41 @@ impl AnalyticsClient {
             None => builder,
         }
     }
+    async fn send_json<T>(request: reqwest::RequestBuilder) -> Result<T, AnalyticsClientError>
+    where
+        T: DeserializeOwned,
+    {
+        let response = request
+            .send()
+            .await
+            .map_err(AnalyticsClientError::Transport)?;
+        let status = response.status();
+        if !status.is_success() {
+            let bytes = response
+                .bytes()
+                .await
+                .map_err(AnalyticsClientError::Transport)?;
+            let body = serde_json::from_slice::<ErrorResponse>(&bytes).ok();
+            let detail = serde_json::from_slice::<DetailResponse>(&bytes)
+                .ok()
+                .and_then(|value| value.detail);
+            return Err(AnalyticsClientError::Upstream {
+                status: status.as_u16(),
+                body,
+                detail,
+            });
+        }
+        response
+            .json::<T>()
+            .await
+            .map_err(AnalyticsClientError::Decode)
+    }
     pub async fn forecast(
         &self,
         request: &PortfolioForecastRequest,
-    ) -> Result<PortfolioForecastResponse, reqwest::Error> {
+    ) -> Result<PortfolioForecastResponse, AnalyticsClientError> {
         let builder = self.client.post(self.endpoint());
-        self.with_api_key(builder)
-            .json(request)
-            .send()
-            .await?
-            .error_for_status()?
-            .json::<PortfolioForecastResponse>()
-            .await
+        Self::send_json(self.with_api_key(builder).json(request)).await
     }
     pub async fn asset_forecast(
         &self,
@@ -47,60 +95,45 @@ impl AnalyticsClient {
         horizon: f64,
         path_count: usize,
         seed: u64,
-    ) -> Result<PortfolioForecastResponse, reqwest::Error> {
+    ) -> Result<PortfolioForecastResponse, AnalyticsClientError> {
         let builder = self
             .client
             .get(format!("{}/instruments/{}/forecast", self.base_url, symbol));
-        self.with_api_key(builder)
-            .query(&[
-                ("start", start.to_string()),
-                ("end", end.to_string()),
-                ("horizon", horizon.to_string()),
-                ("path_count", path_count.to_string()),
-                ("seed", seed.to_string()),
-            ])
-            .send()
-            .await?
-            .error_for_status()?
-            .json::<PortfolioForecastResponse>()
-            .await
+        Self::send_json(self.with_api_key(builder).query(&[
+            ("start", start.to_string()),
+            ("end", end.to_string()),
+            ("horizon", horizon.to_string()),
+            ("path_count", path_count.to_string()),
+            ("seed", seed.to_string()),
+        ]))
+        .await
     }
-    pub async fn search(&self, query: &str) -> Result<Vec<InstrumentSearchResult>, reqwest::Error> {
+    pub async fn search(
+        &self,
+        query: &str,
+    ) -> Result<Vec<InstrumentSearchResult>, AnalyticsClientError> {
         let builder = self
             .client
             .get(format!("{}/instruments/search", self.base_url));
-        self.with_api_key(builder)
-            .query(&[("query", query)])
-            .send()
-            .await?
-            .error_for_status()?
-            .json::<Vec<InstrumentSearchResult>>()
-            .await
+        Self::send_json(self.with_api_key(builder).query(&[("query", query)])).await
     }
     pub async fn regime(
         &self,
         symbol: &str,
         start: &str,
         end: &str,
-    ) -> Result<RegimeResponse, reqwest::Error> {
+    ) -> Result<RegimeResponse, AnalyticsClientError> {
         let builder = self
             .client
             .get(format!("{}/instruments/{}/regime", self.base_url, symbol));
-        self.with_api_key(builder)
-            .query(&[("start", start), ("end", end)])
-            .send()
-            .await?
-            .error_for_status()?
-            .json::<RegimeResponse>()
-            .await
+        Self::send_json(
+            self.with_api_key(builder)
+                .query(&[("start", start), ("end", end)]),
+        )
+        .await
     }
-    pub async fn health(&self) -> Result<crate::HealthResponse, reqwest::Error> {
+    pub async fn health(&self) -> Result<crate::HealthResponse, AnalyticsClientError> {
         let builder = self.client.get(format!("{}/health", self.base_url));
-        self.with_api_key(builder)
-            .send()
-            .await?
-            .error_for_status()?
-            .json::<crate::HealthResponse>()
-            .await
+        Self::send_json(self.with_api_key(builder)).await
     }
 }

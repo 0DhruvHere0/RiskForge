@@ -1,5 +1,6 @@
 import numpy as np
 from riskforge.regime_service import MarketRegimeService
+import pytest
 def test_short_history_uses_deterministic_classifier():
     service=MarketRegimeService(
         window=60
@@ -42,3 +43,12 @@ def test_long_history_uses_learned_model():
     }
     assert 0.50<=result.confidence<=0.99
     assert result.drivers
+def test_service_rejects_invalid_configuration():
+    with pytest.raises(ValueError):
+        MarketRegimeService(
+            periods_per_year=0.0
+        )
+    with pytest.raises(ValueError):
+        MarketRegimeService(
+            window=1
+        )

@@ -36,6 +36,33 @@ struct AssetForecastQuery {
     path_count: usize,
     seed: u64,
 }
+fn map_analytics_error(
+    error: crate::client::AnalyticsClientError,
+) -> (StatusCode, Json<ErrorResponse>) {
+    match error {
+        crate::client::AnalyticsClientError::Upstream {
+            status,
+            body,
+            detail,
+        } => {
+            let status_code = StatusCode::from_u16(status).unwrap_or(StatusCode::BAD_GATEWAY);
+            let response = body.unwrap_or_else(|| {
+                if let Some(message) = detail {
+                    ErrorResponse::bad_request(message)
+                } else if status_code.is_client_error() {
+                    ErrorResponse::bad_request("analytics request rejected")
+                } else {
+                    ErrorResponse::bad_gateway("analytics service unavailable")
+                }
+            });
+            (status_code, Json(response))
+        }
+        _ => (
+            StatusCode::BAD_GATEWAY,
+            Json(ErrorResponse::bad_gateway("analytics service unavailable")),
+        ),
+    }
+}
 pub fn router() -> Router {
     Router::new()
         .route("/health", get(health))
@@ -60,24 +87,17 @@ async fn health() -> Json<HealthResponse> {
 async fn ready(
     State(client): State<Arc<AnalyticsClient>>,
 ) -> Result<Json<HealthResponse>, (StatusCode, Json<ErrorResponse>)> {
-    let response = client.health().await.map_err(|_| {
-        (
-            StatusCode::SERVICE_UNAVAILABLE,
-            Json(ErrorResponse::bad_gateway("analytics service unavailable")),
-        )
-    })?;
+    let response = client.health().await.map_err(map_analytics_error)?;
     Ok(Json(response))
 }
 async fn search_instruments(
     State(client): State<Arc<AnalyticsClient>>,
     Query(params): Query<SearchQuery>,
 ) -> Result<Json<Vec<InstrumentSearchResult>>, (StatusCode, Json<ErrorResponse>)> {
-    let response = client.search(&params.query).await.map_err(|_| {
-        (
-            StatusCode::BAD_GATEWAY,
-            Json(ErrorResponse::bad_gateway("analytics service unavailable")),
-        )
-    })?;
+    let response = client
+        .search(&params.query)
+        .await
+        .map_err(map_analytics_error)?;
     Ok(Json(response))
 }
 async fn regime(
@@ -88,12 +108,7 @@ async fn regime(
     let response = client
         .regime(&symbol, &params.start, &params.end)
         .await
-        .map_err(|_| {
-            (
-                StatusCode::BAD_GATEWAY,
-                Json(ErrorResponse::bad_gateway("analytics service unavailable")),
-            )
-        })?;
+        .map_err(map_analytics_error)?;
     Ok(Json(response))
 }
 async fn asset_forecast(
@@ -111,12 +126,7 @@ async fn asset_forecast(
             params.seed,
         )
         .await
-        .map_err(|_| {
-            (
-                StatusCode::BAD_GATEWAY,
-                Json(ErrorResponse::bad_gateway("analytics service unavailable")),
-            )
-        })?;
+        .map_err(map_analytics_error)?;
     Ok(Json(response))
 }
 async fn forecast(
@@ -129,11 +139,9 @@ async fn forecast(
             Json(ErrorResponse::bad_request(error)),
         )
     })?;
-    let response = client.forecast(&request).await.map_err(|_| {
-        (
-            StatusCode::BAD_GATEWAY,
-            Json(ErrorResponse::bad_gateway("analytics service unavailable")),
-        )
-    })?;
+    let response = client
+        .forecast(&request)
+        .await
+        .map_err(map_analytics_error)?;
     Ok(Json(response))
 }

@@ -21,3 +21,15 @@ def test_build_regime_feature_windows_rejects_short_series():
             ),
             window=3
         )
+def test_build_regime_feature_windows_rejects_invalid_prices():
+    with pytest.raises(ValueError):
+        build_regime_feature_windows(
+            np.asarray([100.0, np.nan, 102.0]),
+            window=2
+        )
+    with pytest.raises(ValueError):
+        build_regime_feature_windows(
+            np.asarray([100.0, 101.0, 102.0]),
+            window=2,
+            periods_per_year=0.0
+        )
