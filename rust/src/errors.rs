@@ -18,4 +18,10 @@ impl ErrorResponse {
             message: message.into(),
         }
     }
+    pub fn unauthorized(message: impl Into<String>) -> Self {
+        Self {
+            error: String::from("authentication_required"),
+            message: message.into(),
+        }
+    }
 }

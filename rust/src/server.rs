@@ -2,14 +2,20 @@ use crate::client::AnalyticsClient;
 use crate::errors::ErrorResponse;
 use crate::health_response;
 use crate::models::InstrumentSearchResult;
+use crate::models::LoginRequest;
 use crate::models::PortfolioForecastRequest;
 use crate::models::PortfolioForecastResponse;
 use crate::models::RegimeResponse;
+use crate::models::RegisterRequest;
+use crate::models::TokenResponse;
+use crate::models::UserResponse;
 use crate::validation::validate_forecast_request;
 use crate::HealthResponse;
 use axum::extract::Path;
 use axum::extract::Query;
 use axum::extract::State;
+use axum::http::header::AUTHORIZATION;
+use axum::http::HeaderMap;
 use axum::http::StatusCode;
 use axum::routing::get;
 use axum::routing::post;
@@ -77,6 +83,9 @@ pub fn router_with_client(client: AnalyticsClient) -> Router {
         .route("/instruments/{symbol}/regime", get(regime))
         .route("/instruments/{symbol}/forecast", get(asset_forecast))
         .route("/portfolio/forecast", post(forecast))
+        .route("/auth/register", post(auth_register))
+        .route("/auth/login", post(auth_login))
+        .route("/auth/me", get(auth_me))
         .layer(CorsLayer::permissive())
         .layer(TraceLayer::new_for_http())
         .with_state(Arc::new(client))
@@ -143,5 +152,41 @@ async fn forecast(
         .forecast(&request)
         .await
         .map_err(map_analytics_error)?;
+    Ok(Json(response))
+}
+async fn auth_register(
+    State(client): State<Arc<AnalyticsClient>>,
+    Json(request): Json<RegisterRequest>,
+) -> Result<Json<TokenResponse>, (StatusCode, Json<ErrorResponse>)> {
+    let response = client
+        .register(&request)
+        .await
+        .map_err(map_analytics_error)?;
+    Ok(Json(response))
+}
+async fn auth_login(
+    State(client): State<Arc<AnalyticsClient>>,
+    Json(request): Json<LoginRequest>,
+) -> Result<Json<TokenResponse>, (StatusCode, Json<ErrorResponse>)> {
+    let response = client.login(&request).await.map_err(map_analytics_error)?;
+    Ok(Json(response))
+}
+async fn auth_me(
+    State(client): State<Arc<AnalyticsClient>>,
+    headers: HeaderMap,
+) -> Result<Json<UserResponse>, (StatusCode, Json<ErrorResponse>)> {
+    let token = headers
+        .get(AUTHORIZATION)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.strip_prefix("Bearer "))
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .ok_or_else(|| {
+            (
+                StatusCode::UNAUTHORIZED,
+                Json(ErrorResponse::unauthorized("authentication required")),
+            )
+        })?;
+    let response = client.me(token).await.map_err(map_analytics_error)?;
     Ok(Json(response))
 }

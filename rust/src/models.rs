@@ -52,3 +52,26 @@ pub struct RegimeResponse {
     pub features: RegimeFeatures,
     pub drivers: Vec<String>,
 }
+#[derive(Debug, Deserialize, Serialize, PartialEq)]
+pub struct RegisterRequest {
+    pub email: String,
+    pub password: String,
+    pub display_name: Option<String>,
+}
+#[derive(Debug, Deserialize, Serialize, PartialEq)]
+pub struct LoginRequest {
+    pub email: String,
+    pub password: String,
+}
+#[derive(Debug, Deserialize, Serialize, PartialEq)]
+pub struct TokenResponse {
+    pub access_token: String,
+    pub token_type: String,
+    pub expires_in: u64,
+}
+#[derive(Debug, Deserialize, Serialize, PartialEq)]
+pub struct UserResponse {
+    pub id: i64,
+    pub email: String,
+    pub display_name: Option<String>,
+}

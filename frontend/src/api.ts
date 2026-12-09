@@ -3,8 +3,31 @@ import {
   InstrumentSearchResult,
   PortfolioForecastRequest,
   PortfolioForecastResponse,
-  RegimeResponse
+  RegimeResponse,
+  AuthTokenResponse,
+  AuthUser,
+  LoginRequest,
+  RegisterRequest
 } from "./api-types";
+const AUTH_TOKEN_KEY="riskforge-access-token";
+export function getAccessToken():string|null{
+  return localStorage.getItem(
+    AUTH_TOKEN_KEY
+  );
+}
+export function saveAccessToken(
+  token:string
+):void{
+  localStorage.setItem(
+    AUTH_TOKEN_KEY,
+    token
+  );
+}
+export function clearAccessToken():void{
+  localStorage.removeItem(
+    AUTH_TOKEN_KEY
+  );
+}
 async function request<T>(
   path:string,
   options:RequestInit={}
@@ -20,6 +43,13 @@ async function request<T>(
     headers.set(
       "X-API-Key",
       frontendConfig.apiKey
+    );
+  }
+  const accessToken=getAccessToken();
+  if(accessToken){
+    headers.set(
+      "Authorization",
+      `Bearer ${accessToken}`
     );
   }
   const response=await fetch(
@@ -95,4 +125,31 @@ export function loadGatewayHealth():Promise<{
   return request<{
     status:string
   }>("/health");
+}
+export function registerUser(
+  requestBody:RegisterRequest
+):Promise<AuthTokenResponse>{
+  return request<AuthTokenResponse>(
+    "/auth/register",
+    {
+      method:"POST",
+      body:JSON.stringify(requestBody)
+    }
+  );
+}
+export function loginUser(
+  requestBody:LoginRequest
+):Promise<AuthTokenResponse>{
+  return request<AuthTokenResponse>(
+    "/auth/login",
+    {
+      method:"POST",
+      body:JSON.stringify(requestBody)
+    }
+  );
+}
+export function loadCurrentUser():Promise<AuthUser>{
+  return request<AuthUser>(
+    "/auth/me"
+  );
 }

@@ -136,4 +136,32 @@ impl AnalyticsClient {
         let builder = self.client.get(format!("{}/health", self.base_url));
         Self::send_json(self.with_api_key(builder)).await
     }
+    fn with_bearer(
+        &self,
+        builder: reqwest::RequestBuilder,
+        token: &str,
+    ) -> reqwest::RequestBuilder {
+        builder.header("Authorization", format!("Bearer {}", token))
+    }
+    pub async fn register(
+        &self,
+        request: &crate::models::RegisterRequest,
+    ) -> Result<crate::models::TokenResponse, AnalyticsClientError> {
+        let builder = self.client.post(format!("{}/auth/register", self.base_url));
+        Self::send_json(self.with_api_key(builder).json(request)).await
+    }
+    pub async fn login(
+        &self,
+        request: &crate::models::LoginRequest,
+    ) -> Result<crate::models::TokenResponse, AnalyticsClientError> {
+        let builder = self.client.post(format!("{}/auth/login", self.base_url));
+        Self::send_json(self.with_api_key(builder).json(request)).await
+    }
+    pub async fn me(
+        &self,
+        token: &str,
+    ) -> Result<crate::models::UserResponse, AnalyticsClientError> {
+        let builder = self.client.get(format!("{}/auth/me", self.base_url));
+        Self::send_json(self.with_bearer(builder, token)).await
+    }
 }

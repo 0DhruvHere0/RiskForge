@@ -6,17 +6,30 @@ import { holdings as initialHoldings } from "./data";
 import AnalysisPage from "./pages/AnalysisPage";
 import PortfolioPage from "./pages/PortfolioPage";
 import ResearchPage from "./pages/ResearchPage";
-import { loadForecast, loadRegime } from "./api";
-import { PortfolioForecastResponse, RegimeResponse } from "./api-types";
+import {
+  clearAccessToken,
+  getAccessToken,
+  loadCurrentUser,
+  loadForecast,
+  loadRegime,
+  loginUser,
+  saveAccessToken
+} from "./api";
+import {
+  AuthUser,
+  PortfolioForecastResponse,
+  RegimeResponse
+} from "./api-types";
 import { Holding, Page } from "./types";
 function money(value:number){
   return `₹${Math.round(value).toLocaleString("en-IN")}`;
 }
-function Login({onLogin}:{onLogin:()=>void}){
+function Login({onLogin}:{onLogin:(user:AuthUser)=>void}){
   const [email,setEmail]=useState("");
   const [password,setPassword]=useState("");
   const [message,setMessage]=useState("");
-  function submitLogin(){
+  const [loading,setLoading]=useState(false);
+  async function submitLogin(){
     if(!email.trim()||!password.trim()){
       setMessage("Enter your email and password to continue.");
       return;
@@ -29,8 +42,36 @@ function Login({onLogin}:{onLogin:()=>void}){
       setMessage("Password must contain at least 8 characters.");
       return;
     }
-    localStorage.setItem("riskforge-session","signed-in");
-    onLogin();
+    setLoading(true);
+    setMessage("");
+    try{
+      const token=await loginUser({
+        email:email.trim(),
+        password
+      });
+      saveAccessToken(
+        token.access_token
+      );
+      const user=await loadCurrentUser();
+      onLogin(user);
+    }catch(error){
+      const rawMessage=error instanceof Error
+        ? error.message
+        : "";
+      if(rawMessage.includes(
+        "/auth/login returned 401"
+      )){
+        setMessage(
+          "We couldn't sign you in. Check your email and password and try again."
+        );
+      }else{
+        setMessage(
+          "We couldn't sign you in right now. Please try again."
+        );
+      }
+    }finally{
+      setLoading(false);
+    }
   }
   return (
     <main className="login-page">
@@ -80,7 +121,7 @@ function Login({onLogin}:{onLogin:()=>void}){
           onChange={(event)=>setEmail(event.target.value)}
           onKeyDown={(event)=>{
             if(event.key==="Enter"){
-              submitLogin();
+              void submitLogin();
             }
           }}
           required
@@ -95,7 +136,7 @@ function Login({onLogin}:{onLogin:()=>void}){
           onChange={(event)=>setPassword(event.target.value)}
           onKeyDown={(event)=>{
             if(event.key==="Enter"){
-              submitLogin();
+              void submitLogin();
             }
           }}
           required
@@ -103,9 +144,10 @@ function Login({onLogin}:{onLogin:()=>void}){
         />
         <button
           className="primary-button"
-          onClick={submitLogin}
+          onClick={()=>void submitLogin()}
+          disabled={loading}
         >
-          Sign in
+          {loading?"Signing in...":"Sign in"}
         </button>
         <button
           className="text-button"
@@ -546,12 +588,13 @@ function ProfilePage(){
   );
 }
 function App(){
-  const [loggedIn,setLoggedIn]=useState(()=>{
-    if(typeof window==="undefined"){
-      return false;
-    }
-    return localStorage.getItem("riskforge-session")==="signed-in";
-  });
+  const [authToken,setAuthToken]=useState<string|null>(
+    ()=>getAccessToken()
+  );
+  const [authUser,setAuthUser]=useState<AuthUser|null>(
+    null
+  );
+  const [authLoading,setAuthLoading]=useState(true);
   const [page,setPage]=useState<Page>("dashboard");
   const [dark,setDark]=useState(()=>{
     if(typeof window==="undefined"){
@@ -560,6 +603,34 @@ function App(){
     return localStorage.getItem("riskforge-theme")!=="light";
   });
   const [holdings,setHoldings]=useState<Holding[]>(initialHoldings);
+  useEffect(()=>{
+    if(!authToken){
+      setAuthLoading(false);
+      return;
+    }
+    let active=true;
+    loadCurrentUser()
+      .then((user)=>{
+        if(active){
+          setAuthUser(user);
+        }
+      })
+      .catch(()=>{
+        if(active){
+          clearAccessToken();
+          setAuthToken(null);
+          setAuthUser(null);
+        }
+      })
+      .finally(()=>{
+        if(active){
+          setAuthLoading(false);
+        }
+      });
+    return ()=>{
+      active=false;
+    };
+  },[authToken]);
   useEffect(()=>{
     localStorage.setItem(
       "riskforge-theme",
@@ -573,10 +644,24 @@ function App(){
     ]);
     setPage("portfolio");
   }
-  if(!loggedIn){
+  if(authLoading){
+    return (
+      <main className="login-page">
+        <p className="muted">
+          Loading your account...
+        </p>
+      </main>
+    );
+  }
+  if(!authToken||!authUser){
     return (
       <Login
-        onLogin={()=>setLoggedIn(true)}
+        onLogin={(user)=>{
+          setAuthUser(user);
+          setAuthToken(
+            getAccessToken()
+          );
+        }}
       />
     );
   }
@@ -637,7 +722,19 @@ function App(){
             className="profile"
             onClick={()=>setPage("profile")}
           >
-            DG
+            {(authUser.display_name||authUser.email)
+              .slice(0,2)
+              .toUpperCase()}
+          </button>
+          <button
+            className="secondary-button"
+            onClick={()=>{
+              clearAccessToken();
+              setAuthToken(null);
+              setAuthUser(null);
+            }}
+          >
+            Sign out
           </button>
         </div>
       </header>

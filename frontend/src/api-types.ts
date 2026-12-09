@@ -45,3 +45,22 @@ export interface PortfolioForecastResponse {
   historical_dates:string[];
   historical_values:number[];
 }
+export interface AuthTokenResponse {
+  access_token:string;
+  token_type:string;
+  expires_in:number;
+}
+export interface AuthUser {
+  id:number;
+  email:string;
+  display_name:string|null;
+}
+export interface RegisterRequest {
+  email:string;
+  password:string;
+  display_name?:string;
+}
+export interface LoginRequest {
+  email:string;
+  password:string;
+}
