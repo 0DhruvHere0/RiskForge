@@ -30,6 +30,15 @@ function HoldingsTable({
           </tr>
         </thead>
         <tbody>
+          {holdings.length===0&&(
+            <tr>
+              <td colSpan={6}>
+                <span className="muted">
+                  No holdings yet. Add your first investment to begin tracking your portfolio.
+                </span>
+              </td>
+            </tr>
+          )}
           {holdings.map((holding)=>(
             <tr key={holding.symbol}>
               <td>

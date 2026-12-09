@@ -1,10 +1,14 @@
 use crate::client::AnalyticsClient;
 use crate::errors::ErrorResponse;
 use crate::health_response;
+use crate::models::HoldingCreateRequest;
+use crate::models::HoldingResponse;
 use crate::models::InstrumentSearchResult;
 use crate::models::LoginRequest;
+use crate::models::PortfolioCreateRequest;
 use crate::models::PortfolioForecastRequest;
 use crate::models::PortfolioForecastResponse;
+use crate::models::PortfolioResponse;
 use crate::models::RegimeResponse;
 use crate::models::RegisterRequest;
 use crate::models::TokenResponse;
@@ -86,6 +90,8 @@ pub fn router_with_client(client: AnalyticsClient) -> Router {
         .route("/auth/register", post(auth_register))
         .route("/auth/login", post(auth_login))
         .route("/auth/me", get(auth_me))
+        .route("/portfolios", get(list_portfolios).post(create_portfolio))
+        .route("/portfolios/{portfolio_id}/holdings", post(add_holding))
         .layer(CorsLayer::permissive())
         .layer(TraceLayer::new_for_http())
         .with_state(Arc::new(client))
@@ -154,6 +160,42 @@ async fn forecast(
         .map_err(map_analytics_error)?;
     Ok(Json(response))
 }
+async fn list_portfolios(
+    State(client): State<Arc<AnalyticsClient>>,
+    headers: HeaderMap,
+) -> Result<Json<Vec<PortfolioResponse>>, (StatusCode, Json<ErrorResponse>)> {
+    let token = extract_bearer_token(&headers)?;
+    let response = client
+        .list_portfolios(token)
+        .await
+        .map_err(map_analytics_error)?;
+    Ok(Json(response))
+}
+async fn create_portfolio(
+    State(client): State<Arc<AnalyticsClient>>,
+    headers: HeaderMap,
+    Json(request): Json<PortfolioCreateRequest>,
+) -> Result<Json<PortfolioResponse>, (StatusCode, Json<ErrorResponse>)> {
+    let token = extract_bearer_token(&headers)?;
+    let response = client
+        .create_portfolio(token, &request)
+        .await
+        .map_err(map_analytics_error)?;
+    Ok(Json(response))
+}
+async fn add_holding(
+    State(client): State<Arc<AnalyticsClient>>,
+    Path(portfolio_id): Path<i64>,
+    headers: HeaderMap,
+    Json(request): Json<HoldingCreateRequest>,
+) -> Result<Json<HoldingResponse>, (StatusCode, Json<ErrorResponse>)> {
+    let token = extract_bearer_token(&headers)?;
+    let response = client
+        .add_holding(token, portfolio_id, &request)
+        .await
+        .map_err(map_analytics_error)?;
+    Ok(Json(response))
+}
 async fn auth_register(
     State(client): State<Arc<AnalyticsClient>>,
     Json(request): Json<RegisterRequest>,
@@ -171,11 +213,8 @@ async fn auth_login(
     let response = client.login(&request).await.map_err(map_analytics_error)?;
     Ok(Json(response))
 }
-async fn auth_me(
-    State(client): State<Arc<AnalyticsClient>>,
-    headers: HeaderMap,
-) -> Result<Json<UserResponse>, (StatusCode, Json<ErrorResponse>)> {
-    let token = headers
+fn extract_bearer_token(headers: &HeaderMap) -> Result<&str, (StatusCode, Json<ErrorResponse>)> {
+    headers
         .get(AUTHORIZATION)
         .and_then(|value| value.to_str().ok())
         .and_then(|value| value.strip_prefix("Bearer "))
@@ -186,7 +225,13 @@ async fn auth_me(
                 StatusCode::UNAUTHORIZED,
                 Json(ErrorResponse::unauthorized("authentication required")),
             )
-        })?;
+        })
+}
+async fn auth_me(
+    State(client): State<Arc<AnalyticsClient>>,
+    headers: HeaderMap,
+) -> Result<Json<UserResponse>, (StatusCode, Json<ErrorResponse>)> {
+    let token = extract_bearer_token(&headers)?;
     let response = client.me(token).await.map_err(map_analytics_error)?;
     Ok(Json(response))
 }

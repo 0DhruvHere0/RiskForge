@@ -64,3 +64,28 @@ export interface LoginRequest {
   email:string;
   password:string;
 }
+export interface PortfolioCreateRequest {
+  name:string;
+  base_currency:string;
+}
+export interface HoldingCreateRequest {
+  symbol:string;
+  instrument_type:string;
+  quantity:number;
+  purchase_price:number;
+  currency:string;
+}
+export interface HoldingResponse {
+  id:number;
+  symbol:string;
+  instrument_type:string;
+  quantity:string;
+  purchase_price:string;
+  currency:string;
+}
+export interface PortfolioResponse {
+  id:number;
+  name:string;
+  base_currency:string;
+  holdings:HoldingResponse[];
+}

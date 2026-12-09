@@ -164,4 +164,31 @@ impl AnalyticsClient {
         let builder = self.client.get(format!("{}/auth/me", self.base_url));
         Self::send_json(self.with_bearer(builder, token)).await
     }
+    pub async fn list_portfolios(
+        &self,
+        token: &str,
+    ) -> Result<Vec<crate::models::PortfolioResponse>, AnalyticsClientError> {
+        let builder = self.client.get(format!("{}/portfolios", self.base_url));
+        Self::send_json(self.with_bearer(builder, token)).await
+    }
+    pub async fn create_portfolio(
+        &self,
+        token: &str,
+        request: &crate::models::PortfolioCreateRequest,
+    ) -> Result<crate::models::PortfolioResponse, AnalyticsClientError> {
+        let builder = self.client.post(format!("{}/portfolios", self.base_url));
+        Self::send_json(self.with_bearer(builder, token).json(request)).await
+    }
+    pub async fn add_holding(
+        &self,
+        token: &str,
+        portfolio_id: i64,
+        request: &crate::models::HoldingCreateRequest,
+    ) -> Result<crate::models::HoldingResponse, AnalyticsClientError> {
+        let builder = self.client.post(format!(
+            "{}/portfolios/{}/holdings",
+            self.base_url, portfolio_id
+        ));
+        Self::send_json(self.with_bearer(builder, token).json(request)).await
+    }
 }

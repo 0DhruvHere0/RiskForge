@@ -7,7 +7,11 @@ import {
   AuthTokenResponse,
   AuthUser,
   LoginRequest,
-  RegisterRequest
+  RegisterRequest,
+  PortfolioCreateRequest,
+  PortfolioResponse,
+  HoldingCreateRequest,
+  HoldingResponse
 } from "./api-types";
 const AUTH_TOKEN_KEY="riskforge-access-token";
 export function getAccessToken():string|null{
@@ -151,5 +155,33 @@ export function loginUser(
 export function loadCurrentUser():Promise<AuthUser>{
   return request<AuthUser>(
     "/auth/me"
+  );
+}
+export function loadPortfolios():Promise<PortfolioResponse[]>{
+  return request<PortfolioResponse[]>(
+    "/portfolios"
+  );
+}
+export function createPortfolio(
+  requestBody:PortfolioCreateRequest
+):Promise<PortfolioResponse>{
+  return request<PortfolioResponse>(
+    "/portfolios",
+    {
+      method:"POST",
+      body:JSON.stringify(requestBody)
+    }
+  );
+}
+export function addHolding(
+  portfolioId:number,
+  requestBody:HoldingCreateRequest
+):Promise<HoldingResponse>{
+  return request<HoldingResponse>(
+    `/portfolios/${portfolioId}/holdings`,
+    {
+      method:"POST",
+      body:JSON.stringify(requestBody)
+    }
   );
 }

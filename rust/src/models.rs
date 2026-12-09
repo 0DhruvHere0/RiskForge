@@ -75,3 +75,32 @@ pub struct UserResponse {
     pub email: String,
     pub display_name: Option<String>,
 }
+#[derive(Debug, Deserialize, Serialize, PartialEq)]
+pub struct PortfolioCreateRequest {
+    pub name: String,
+    pub base_currency: String,
+}
+#[derive(Debug, Deserialize, Serialize, PartialEq)]
+pub struct HoldingCreateRequest {
+    pub symbol: String,
+    pub instrument_type: String,
+    pub quantity: f64,
+    pub purchase_price: f64,
+    pub currency: String,
+}
+#[derive(Debug, Deserialize, Serialize, PartialEq)]
+pub struct HoldingResponse {
+    pub id: i64,
+    pub symbol: String,
+    pub instrument_type: String,
+    pub quantity: String,
+    pub purchase_price: String,
+    pub currency: String,
+}
+#[derive(Debug, Deserialize, Serialize, PartialEq)]
+pub struct PortfolioResponse {
+    pub id: i64,
+    pub name: String,
+    pub base_currency: String,
+    pub holdings: Vec<HoldingResponse>,
+}

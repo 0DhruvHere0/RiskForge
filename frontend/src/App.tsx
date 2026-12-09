@@ -2,27 +2,61 @@ import { useEffect, useState } from "react";
 import ForecastChart from "./components/ForecastChart";
 import HoldingsTable from "./components/HoldingsTable";
 import Metric from "./components/Metric";
-import { holdings as initialHoldings } from "./data";
 import AnalysisPage from "./pages/AnalysisPage";
 import PortfolioPage from "./pages/PortfolioPage";
 import ResearchPage from "./pages/ResearchPage";
 import {
   clearAccessToken,
+  addHolding,
+  createPortfolio,
   getAccessToken,
   loadCurrentUser,
   loadForecast,
+  loadPortfolios,
   loadRegime,
   loginUser,
   saveAccessToken
 } from "./api";
 import {
   AuthUser,
+  PortfolioResponse,
   PortfolioForecastResponse,
   RegimeResponse
 } from "./api-types";
 import { Holding, Page } from "./types";
 function money(value:number){
   return `₹${Math.round(value).toLocaleString("en-IN")}`;
+}
+function mapPortfolioHoldings(portfolio:PortfolioResponse|undefined):Holding[]{
+  if(!portfolio){
+    return [];
+  }
+  return portfolio.holdings.map((holding)=>{
+    const quantity=Number(holding.quantity);
+    const purchasePriceValue=Number(holding.purchase_price);
+    const type=holding.instrument_type.toLowerCase()==="equity"
+      ?"Equity"
+      :"Mutual Fund";
+    return {
+      symbol:holding.symbol,
+      name:holding.symbol,
+      type,
+      value:`${holding.currency} ${purchasePriceValue.toLocaleString("en-IN")}`,
+      returnValue:"0.0%",
+      regime:"NORMAL",
+      quantity,
+      purchasePrice:`${holding.currency} ${purchasePriceValue.toLocaleString("en-IN")}`,
+      currentPrice:`${holding.currency} ${purchasePriceValue.toLocaleString("en-IN")}`,
+      purchasePriceValue,
+      currentPriceValue:purchasePriceValue,
+      valueAmount:quantity*purchasePriceValue,
+      returnPercent:0,
+      drift:0.05,
+      volatility:0.2,
+      historyStart:"2026-11-01",
+      historyEnd:"2026-11-30"
+    };
+  });
 }
 function Login({onLogin}:{onLogin:(user:AuthUser)=>void}){
   const [email,setEmail]=useState("");
@@ -587,6 +621,130 @@ function ProfilePage(){
     </>
   );
 }
+function AddInvestmentModal({
+  portfolioId,
+  onClose,
+  onSaved
+}:{
+  portfolioId:number|null;
+  onClose:()=>void;
+  onSaved:()=>Promise<void>;
+}){
+  const [symbol,setSymbol]=useState("");
+  const [instrumentType,setInstrumentType]=useState("equity");
+  const [quantity,setQuantity]=useState("");
+  const [purchasePrice,setPurchasePrice]=useState("");
+  const [currency,setCurrency]=useState("USD");
+  const [loading,setLoading]=useState(false);
+  const [error,setError]=useState("");
+  async function submit(){
+    const parsedQuantity=Number(quantity);
+    const parsedPurchasePrice=Number(purchasePrice);
+    if(!symbol.trim()||!Number.isFinite(parsedQuantity)||parsedQuantity<=0||!Number.isFinite(parsedPurchasePrice)||parsedPurchasePrice<=0){
+      setError("Enter a symbol, quantity, and purchase price greater than zero.");
+      return;
+    }
+    setLoading(true);
+    setError("");
+    try{
+      let selectedPortfolioId=portfolioId;
+      if(selectedPortfolioId===null){
+        const portfolio=await createPortfolio({
+          name:"Long-Term Portfolio",
+          base_currency:"INR"
+        });
+        selectedPortfolioId=portfolio.id;
+      }
+      await addHolding(selectedPortfolioId,{
+        symbol:symbol.trim().toUpperCase(),
+        instrument_type:instrumentType,
+        quantity:parsedQuantity,
+        purchase_price:parsedPurchasePrice,
+        currency
+      });
+      await onSaved();
+    }catch(requestError){
+      setError(
+        requestError instanceof Error
+          ?requestError.message
+          :"Investment could not be saved."
+      );
+    }finally{
+      setLoading(false);
+    }
+  }
+  return (
+    <div className="modal-backdrop" role="presentation" onMouseDown={(event)=>{
+      if(event.currentTarget===event.target){
+        onClose();
+      }
+    }}>
+      <section className="modal-panel" role="dialog" aria-modal="true" aria-labelledby="add-investment-title">
+        <div className="panel-heading">
+          <div>
+            <p className="eyebrow">
+              PORTFOLIO UPDATE
+            </p>
+            <h2 id="add-investment-title">
+              Add investment
+            </h2>
+          </div>
+          <button className="icon-button" onClick={onClose} aria-label="Close">
+            ×
+          </button>
+        </div>
+        <p className="muted">
+          Add the purchase details used for portfolio tracking and analysis.
+        </p>
+        <label>
+          Asset symbol
+          <input className="form-input" value={symbol} onChange={(event)=>setSymbol(event.target.value)} placeholder="IBM" autoFocus />
+        </label>
+        <div className="form-two-column">
+          <label>
+            Asset type
+            <select className="form-input" value={instrumentType} onChange={(event)=>setInstrumentType(event.target.value)}>
+              <option value="equity">Equity</option>
+              <option value="mutual_fund">Mutual fund</option>
+              <option value="etf">ETF</option>
+            </select>
+          </label>
+          <label>
+            Currency
+            <select className="form-input" value={currency} onChange={(event)=>setCurrency(event.target.value)}>
+              <option>USD</option>
+              <option>INR</option>
+              <option>EUR</option>
+            </select>
+          </label>
+        </div>
+        <div className="form-two-column">
+          <label>
+            Quantity
+            <input className="form-input" type="number" min="0" step="any" value={quantity} onChange={(event)=>setQuantity(event.target.value)} placeholder="10" />
+          </label>
+          <label>
+            Purchase price
+            <input className="form-input" type="number" min="0" step="any" value={purchasePrice} onChange={(event)=>setPurchasePrice(event.target.value)} placeholder="230" />
+          </label>
+        </div>
+        {error&&(
+          <p className="error-message" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="form-actions">
+          <button className="secondary-button" onClick={onClose} disabled={loading}>
+            Cancel
+          </button>
+          <button className="primary-button" onClick={()=>void submit()} disabled={loading}>
+            {loading?"Saving...":"Save investment"}
+          </button>
+        </div>
+      </section>
+    </div>
+  );
+}
 function App(){
   const [authToken,setAuthToken]=useState<string|null>(
     ()=>getAccessToken()
@@ -602,31 +760,41 @@ function App(){
     }
     return localStorage.getItem("riskforge-theme")!=="light";
   });
-  const [holdings,setHoldings]=useState<Holding[]>(initialHoldings);
+  const [portfolio,setPortfolio]=useState<PortfolioResponse>();
+  const [holdings,setHoldings]=useState<Holding[]>([]);
+  const [portfolioError,setPortfolioError]=useState("");
+  const [addInvestmentOpen,setAddInvestmentOpen]=useState(false);
   useEffect(()=>{
     if(!authToken){
       setAuthLoading(false);
       return;
     }
     let active=true;
-    loadCurrentUser()
-      .then((user)=>{
+    async function restoreAccount(){
+      try{
+        const user=await loadCurrentUser();
+        const portfolios=await loadPortfolios();
         if(active){
           setAuthUser(user);
+          const nextPortfolio=portfolios[0];
+          setPortfolio(nextPortfolio);
+          setHoldings(mapPortfolioHoldings(nextPortfolio));
+          setPortfolioError("");
         }
-      })
-      .catch(()=>{
+      }catch{
         if(active){
-          clearAccessToken();
-          setAuthToken(null);
-          setAuthUser(null);
+          setPortfolioError("We couldn't load your portfolio right now.");
+          if(!getAccessToken()){
+            setAuthUser(null);
+          }
         }
-      })
-      .finally(()=>{
+      }finally{
         if(active){
           setAuthLoading(false);
         }
-      });
+      }
+    }
+    void restoreAccount();
     return ()=>{
       active=false;
     };
@@ -637,11 +805,13 @@ function App(){
       dark?"dark":"light"
     );
   },[dark]);
-  function addHolding(holding:Holding){
-    setHoldings((current)=>[
-      ...current,
-      holding
-    ]);
+  async function refreshPortfolio(){
+    const portfolios=await loadPortfolios();
+    const nextPortfolio=portfolios[0];
+    setPortfolio(nextPortfolio);
+    setHoldings(mapPortfolioHoldings(nextPortfolio));
+    setPortfolioError("");
+    setAddInvestmentOpen(false);
     setPage("portfolio");
   }
   if(authLoading){
@@ -742,7 +912,7 @@ function App(){
         {page==="dashboard"&&(
           <Dashboard
             holdings={holdings}
-            onAddInvestment={()=>setPage("research")}
+            onAddInvestment={()=>setAddInvestmentOpen(true)}
           />
         )}
         {page==="portfolio"&&(
@@ -762,6 +932,13 @@ function App(){
           <ProfilePage />
         )}
       </main>
+      {addInvestmentOpen&&(
+        <AddInvestmentModal
+          portfolioId={portfolio?.id||null}
+          onClose={()=>setAddInvestmentOpen(false)}
+          onSaved={refreshPortfolio}
+        />
+      )}
     </div>
   );
 }

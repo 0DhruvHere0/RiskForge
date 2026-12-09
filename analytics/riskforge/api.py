@@ -22,6 +22,7 @@ from .security import allowed_origins
 from .security import require_api_key
 from .auth_api import create_auth_router
 from .database import create_default_session_factory
+from .portfolio_api import create_portfolio_router
 class HoldingRequest(BaseModel):
     symbol: str
     quantity: float=Field(gt=0.0)
@@ -123,6 +124,11 @@ def create_app(
     )
     app.include_router(
         create_auth_router(
+            selected_session_factory
+        )
+    )
+    app.include_router(
+        create_portfolio_router(
             selected_session_factory
         )
     )

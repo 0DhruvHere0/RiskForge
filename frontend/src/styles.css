@@ -950,3 +950,10 @@ button:disabled {
   gap: 10px;
   margin-top: 20px;
 }
+.modal-backdrop{position:fixed;inset:0;z-index:10;display:grid;place-items:center;padding:20px;background:rgba(0,0,0,.62)}
+.modal-panel{width:min(560px,100%);max-height:calc(100vh - 40px);overflow:auto;background:var(--surface);border:1px solid var(--border);padding:24px;box-shadow:0 24px 80px rgba(0,0,0,.28)}
+.modal-panel label{display:block;margin-top:18px;color:var(--muted);font-size:12px}
+.modal-panel .form-input{display:block;margin-top:7px}
+.form-two-column{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.icon-button{width:32px;height:32px;border:1px solid var(--border);background:transparent;color:var(--text);font-size:22px;line-height:1}
+@media(max-width:560px){.form-two-column{grid-template-columns:1fr}}
