@@ -13,6 +13,7 @@ export interface Holding {
   currentPrice:string;
   purchasePriceValue:number;
   currentPriceValue:number;
+  currency:string;
   valueAmount:number;
   returnPercent:number;
   drift:number;

@@ -6,8 +6,11 @@ import { Holding } from "../types";
 interface AnalysisPageProps {
   holdings:Holding[];
 }
-function money(value:number){
-  return `₹${Math.round(value).toLocaleString("en-IN")}`;
+function money(value:number,currency="INR"){
+  if(currency==="INR"){
+    return `₹${Math.round(value).toLocaleString("en-IN")}`;
+  }
+  return `${currency} ${Math.round(value).toLocaleString("en-US")}`;
 }
 function AnalysisPage({
   holdings
@@ -127,6 +130,7 @@ function AnalysisPage({
   const confidence=regime
     ?`${Math.round(regime.confidence*100)}%`
     :"—";
+  const displayCurrency=holdings.length>0?holdings[0].currency:"INR";
   return (
     <>
       <section className="page-heading">
@@ -172,7 +176,7 @@ function AnalysisPage({
             Median forecast
           </span>
           <strong>
-            {forecast?money(forecast.median_value):"—"}
+            {forecast?money(forecast.median_value,displayCurrency):"—"}
           </strong>
         </div>
         <div className="panel">
@@ -180,7 +184,7 @@ function AnalysisPage({
             Lower estimate
           </span>
           <strong className="negative">
-            {forecast?money(forecast.lower_value):"—"}
+            {forecast?money(forecast.lower_value,displayCurrency):"—"}
           </strong>
         </div>
         <div className="panel">
@@ -188,7 +192,7 @@ function AnalysisPage({
             Expected value
           </span>
           <strong>
-            {forecast?money(forecast.expected_value):"—"}
+            {forecast?money(forecast.expected_value,displayCurrency):"—"}
           </strong>
         </div>
         <div className="panel">
@@ -196,7 +200,7 @@ function AnalysisPage({
             Upper estimate
           </span>
           <strong className="positive">
-            {forecast?money(forecast.upper_value):"—"}
+            {forecast?money(forecast.upper_value,displayCurrency):"—"}
           </strong>
         </div>
       </section>
@@ -264,7 +268,7 @@ function AnalysisPage({
             Lower estimate
           </span>
           <strong className="negative">
-            {forecast?money(forecast.lower_value):"—"}
+            {forecast?money(forecast.lower_value,displayCurrency):"—"}
           </strong>
         </div>
         <div className="stress-row">
@@ -272,7 +276,7 @@ function AnalysisPage({
             Median estimate
           </span>
           <strong>
-            {forecast?money(forecast.median_value):"—"}
+            {forecast?money(forecast.median_value,displayCurrency):"—"}
           </strong>
         </div>
         <div className="stress-row">
@@ -280,7 +284,7 @@ function AnalysisPage({
             Upper estimate
           </span>
           <strong className="positive">
-            {forecast?money(forecast.upper_value):"—"}
+            {forecast?money(forecast.upper_value,displayCurrency):"—"}
           </strong>
         </div>
       </section>

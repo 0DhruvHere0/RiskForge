@@ -4,8 +4,19 @@ import { PortfolioForecastResponse } from "../api-types";
 import HoldingsTable from "../components/HoldingsTable";
 import Metric from "../components/Metric";
 import { Holding } from "../types";
-function money(value:number){
-  return `₹${Math.round(value).toLocaleString("en-IN")}`;
+function money(value:number,currency="INR"){
+  if(currency==="INR"){
+    return `₹${Math.round(value).toLocaleString("en-IN")}`;
+  }
+  return `${currency} ${Math.round(value).toLocaleString("en-US")}`;
+}
+function portfolioCurrency(holdings:Holding[]):string{
+  const currencies=[
+    ...new Set(
+      holdings.map((holding)=>holding.currency||"INR")
+    )
+  ];
+  return currencies.length===1?currencies[0]:"MIXED";
 }
 function exportHoldings(holdings:Holding[]){
   const rows=[
@@ -81,6 +92,7 @@ function PortfolioPage({
   const returnPercent=investedValue>0
     ?(totalReturn/investedValue)*100
     :0;
+  const displayCurrency=portfolioCurrency(holdings);
   return (
     <>
       <section className="page-heading">
@@ -99,25 +111,25 @@ function PortfolioPage({
       <section className="metric-grid">
         <Metric
           label="Current value"
-          value={money(currentValue)}
+          value={displayCurrency==="MIXED"?"Mixed currencies":money(currentValue,displayCurrency)}
           detail={`+${returnPercent.toFixed(1)}% all time`}
           positive
         />
         <Metric
           label="Invested value"
-          value={money(investedValue)}
+          value={displayCurrency==="MIXED"?"FX required":money(investedValue,displayCurrency)}
           detail={`${holdings.length} holdings`}
         />
         <Metric
           label="Total return"
-          value={`+${money(totalReturn)}`}
+          value={displayCurrency==="MIXED"?"FX required":`+${money(totalReturn,displayCurrency)}`}
           detail={`+${returnPercent.toFixed(1)}%`}
           positive
         />
         <Metric
           label="10-year median forecast"
-          value={forecast?money(forecast.median_value):"—"}
-          detail="1,000 paths"
+          value={forecast?money(forecast.median_value,displayCurrency):"—"}
+          detail="1,000 simulations · 48 shown"
         />
       </section>
       <section className="panel">

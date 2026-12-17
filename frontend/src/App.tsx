@@ -24,8 +24,19 @@ import {
   RegimeResponse
 } from "./api-types";
 import { Holding, Page } from "./types";
-function money(value:number){
-  return `₹${Math.round(value).toLocaleString("en-IN")}`;
+function money(value:number,currency="INR"){
+  if(currency==="INR"){
+    return `₹${Math.round(value).toLocaleString("en-IN")}`;
+  }
+  return `${currency} ${Math.round(value).toLocaleString("en-US")}`;
+}
+function portfolioCurrency(holdings:Holding[]):string{
+  const currencies=[
+    ...new Set(
+      holdings.map((holding)=>holding.currency||"INR")
+    )
+  ];
+  return currencies.length===1?currencies[0]:"MIXED";
 }
 function mapPortfolioHoldings(portfolio:PortfolioResponse|undefined):Holding[]{
   if(!portfolio){
@@ -49,6 +60,7 @@ function mapPortfolioHoldings(portfolio:PortfolioResponse|undefined):Holding[]{
       currentPrice:`${holding.currency} ${purchasePriceValue.toLocaleString("en-IN")}`,
       purchasePriceValue,
       currentPriceValue:purchasePriceValue,
+      currency:holding.currency,
       valueAmount:quantity*purchasePriceValue,
       returnPercent:0,
       drift:0.05,
@@ -268,6 +280,7 @@ function Dashboard({holdings,onAddInvestment}:{holdings:Holding[];onAddInvestmen
   const returnPercent=investedValue>0
     ?(totalReturn/investedValue)*100
     :0;
+  const displayCurrency=portfolioCurrency(holdings);
   const equityValue=holdings
     .filter((holding)=>holding.type==="Equity")
     .reduce((total,holding)=>total+holding.valueAmount,0);
@@ -325,25 +338,25 @@ function Dashboard({holdings,onAddInvestment}:{holdings:Holding[];onAddInvestmen
       <section className="metric-grid">
         <Metric
           label="Current value"
-          value={money(currentValue)}
+          value={displayCurrency==="MIXED"?"Mixed currencies":money(currentValue,displayCurrency)}
           detail={`${returnPercent.toFixed(1)}% all time`}
           positive
         />
         <Metric
           label="Invested value"
-          value={money(investedValue)}
+          value={displayCurrency==="MIXED"?"FX required":money(investedValue,displayCurrency)}
           detail={`${holdings.length} holdings`}
         />
         <Metric
           label="Total return"
-          value={`+${money(totalReturn)}`}
+          value={displayCurrency==="MIXED"?"FX required":`+${money(totalReturn,displayCurrency)}`}
           detail={`+${returnPercent.toFixed(1)}%`}
           positive
         />
         <Metric
           label={`${horizon}-year median forecast`}
-          value={forecast?money(forecast.median_value):"—"}
-          detail="1,000 paths"
+          value={forecast?money(forecast.median_value,displayCurrency):"—"}
+          detail="1,000 simulations · 48 shown"
         />
       </section>
       <section className="dashboard-grid">
@@ -377,6 +390,7 @@ function Dashboard({holdings,onAddInvestment}:{holdings:Holding[];onAddInvestmen
             upper={forecast?.upper_value}
             paths={forecast?.sample_paths}
             historicalValues={forecast?.historical_values}
+            currency={displayCurrency}
           />
           <div className="forecast-summary">
             <div>
@@ -384,7 +398,7 @@ function Dashboard({holdings,onAddInvestment}:{holdings:Holding[];onAddInvestmen
                 Lower estimate
               </span>
               <strong>
-                {forecast?money(forecast.lower_value):"—"}
+                {forecast?money(forecast.lower_value,displayCurrency):"—"}
               </strong>
             </div>
             <div>
@@ -392,7 +406,7 @@ function Dashboard({holdings,onAddInvestment}:{holdings:Holding[];onAddInvestmen
                 Median estimate
               </span>
               <strong>
-                {forecast?money(forecast.median_value):"—"}
+                {forecast?money(forecast.median_value,displayCurrency):"—"}
               </strong>
             </div>
             <div>
@@ -400,7 +414,7 @@ function Dashboard({holdings,onAddInvestment}:{holdings:Holding[];onAddInvestmen
                 Upper estimate
               </span>
               <strong className="positive">
-                {forecast?money(forecast.upper_value):"—"}
+                {forecast?money(forecast.upper_value,displayCurrency):"—"}
               </strong>
             </div>
           </div>

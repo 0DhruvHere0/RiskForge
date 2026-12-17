@@ -83,7 +83,7 @@ function ForecastChart({
       <svg
         viewBox="0 0 800 260"
         role="img"
-        aria-label={hasPaths?`${visiblePaths.length} sampled portfolio simulation paths`:"Portfolio forecast chart"}
+        aria-label={hasPaths?`${visiblePaths.length} displayed portfolio simulation paths`:"Portfolio forecast chart"}
       >
         <path
           className="grid-line"
