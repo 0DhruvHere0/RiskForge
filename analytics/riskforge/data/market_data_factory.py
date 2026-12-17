@@ -7,6 +7,7 @@ from .http_client import UrllibTextClient
 from .mfapi_provider import MfapiProvider
 from .twelve_data_provider import TwelveDataProvider
 from .provider import InstrumentProvider
+from .yfinance_provider import YFinanceProvider
 @dataclass(frozen=True)
 class MarketDataFactoryConfig:
     alphavantage_api_key: str|None=None
@@ -84,12 +85,15 @@ def create_market_data_provider(
         mutual_fund_history_provider=MfapiProvider(
             client=mfapi_client
         )
+        yfinance_provider=YFinanceProvider()
         return CombinedMarketDataProvider(
             stock_provider,
             mutual_fund_provider,
             mutual_fund_history_provider,
             stock_source=stock_source,
-            fallback_stock_provider=fallback_stock_provider
+            fallback_stock_provider=fallback_stock_provider,
+            secondary_fallback_stock_provider=yfinance_provider,
+            secondary_fallback_stock_source="yfinance"
         )
     raise ValueError(
         f"unsupported market data source: {source}"

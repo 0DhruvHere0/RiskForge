@@ -6,6 +6,15 @@ export interface InstrumentSearchResult {
   currency:string;
   source:string;
 }
+export interface InstrumentQuoteResponse {
+  symbol:string;
+  provider_symbol:string;
+  price:number;
+  currency:string;
+  exchange:string;
+  source:string;
+  as_of:string;
+}
 export interface RegimeFeatures {
   annualized_return:number;
   annualized_volatility:number;

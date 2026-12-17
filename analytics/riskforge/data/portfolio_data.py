@@ -1,8 +1,10 @@
 from dataclasses import dataclass
 from datetime import date
+from datetime import timedelta
 from typing import Sequence
 import numpy as np
 from .models import HistoricalPriceSeries
+from .models import InstrumentQuote
 from .provider import InstrumentProvider
 @dataclass(frozen=True)
 class PortfolioHolding:
@@ -66,3 +68,45 @@ class PortfolioDataService:
         if source_for is None:
             return "configured_provider"
         return source_for(symbol)
+    def load_quote(self, symbol: str) -> InstrumentQuote:
+        normalized_symbol=symbol.strip()
+        if not normalized_symbol:
+            raise ValueError("symbol must not be empty")
+        instruments=self._provider.search(normalized_symbol)
+        instrument=next(
+            (
+                item
+                for item in instruments
+                if item.symbol.upper()==normalized_symbol.upper()
+            ),
+            None
+        )
+        if instrument is None:
+            raise ValueError(
+                f"instrument not found: {normalized_symbol}"
+            )
+        end=date.today()
+        start=end-timedelta(days=14)
+        history=self._provider.history(
+            instrument,
+            start,
+            end
+        )
+        if not history.dates or len(history.closes)==0:
+            raise ValueError(
+                f"no current price found for {normalized_symbol}"
+            )
+        price=float(history.closes[-1])
+        if not np.isfinite(price) or price<=0.0:
+            raise ValueError(
+                f"invalid current price for {normalized_symbol}"
+            )
+        return InstrumentQuote(
+            symbol=normalized_symbol,
+            provider_symbol=instrument.symbol,
+            price=price,
+            currency=instrument.currency or "USD",
+            exchange=instrument.exchange,
+            source=self.source_for(instrument.symbol),
+            as_of=history.dates[-1]
+        )

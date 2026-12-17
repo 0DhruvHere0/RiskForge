@@ -37,6 +37,16 @@ pub struct InstrumentSearchResult {
     pub source: String,
 }
 #[derive(Debug, Deserialize, Serialize, PartialEq)]
+pub struct InstrumentQuoteResponse {
+    pub symbol: String,
+    pub provider_symbol: String,
+    pub price: f64,
+    pub currency: String,
+    pub exchange: String,
+    pub source: String,
+    pub as_of: String,
+}
+#[derive(Debug, Deserialize, Serialize, PartialEq)]
 pub struct RegimeFeatures {
     pub annualized_return: f64,
     pub annualized_volatility: f64,

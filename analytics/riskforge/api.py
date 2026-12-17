@@ -23,6 +23,7 @@ from .security import require_api_key
 from .auth_api import create_auth_router
 from .database import create_default_session_factory
 from .portfolio_api import create_portfolio_router
+from .quote_schemas import InstrumentQuoteResponse
 class HoldingRequest(BaseModel):
     symbol: str
     quantity: float=Field(gt=0.0)
@@ -178,6 +179,22 @@ def create_app(
             }
             for instrument in instruments
         ]
+    @app.get(
+        "/instruments/{symbol}/quote",
+        response_model=InstrumentQuoteResponse,
+        dependencies=[Depends(require_api_key)]
+    )
+    def instrument_quote(symbol: str):
+        quote=data_service.load_quote(symbol)
+        return InstrumentQuoteResponse(
+            symbol=quote.symbol,
+            provider_symbol=quote.provider_symbol,
+            price=quote.price,
+            currency=quote.currency,
+            exchange=quote.exchange,
+            source=quote.source,
+            as_of=quote.as_of
+        )
     @app.post(
         "/portfolio/forecast",
         response_model=PortfolioForecastResponse,

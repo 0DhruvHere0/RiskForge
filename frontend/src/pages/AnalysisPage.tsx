@@ -227,6 +227,7 @@ function AnalysisPage({
             upper={forecast?.upper_value}
             paths={forecast?.sample_paths}
             historicalValues={forecast?.historical_values}
+            currency={displayCurrency}
           />
         </div>
         <div className="panel">

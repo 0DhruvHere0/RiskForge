@@ -12,6 +12,7 @@ import {
   getAccessToken,
   loadCurrentUser,
   loadForecast,
+  loadInstrumentQuote,
   loadPortfolios,
   loadRegime,
   loginUser,
@@ -69,6 +70,32 @@ function mapPortfolioHoldings(portfolio:PortfolioResponse|undefined):Holding[]{
       historyEnd:"2026-11-30"
     };
   });
+}
+async function hydrateHoldingQuotes(holdings:Holding[]):Promise<Holding[]>{
+  return Promise.all(
+    holdings.map(async (holding)=>{
+      try{
+        const quote=await loadInstrumentQuote(holding.symbol);
+        const currentPriceValue=quote.price;
+        const valueAmount=holding.quantity*currentPriceValue;
+        const returnPercent=holding.purchasePriceValue>0
+          ?((currentPriceValue-holding.purchasePriceValue)/holding.purchasePriceValue)*100
+          :0;
+        return {
+          ...holding,
+          currentPrice:money(currentPriceValue,quote.currency),
+          currentPriceValue,
+          currency:quote.currency,
+          value:money(valueAmount,quote.currency),
+          valueAmount,
+          returnValue:`${returnPercent>=0?"+":""}${returnPercent.toFixed(1)}%`,
+          returnPercent
+        };
+      }catch{
+        return holding;
+      }
+    })
+  );
 }
 function Login({onLogin}:{onLogin:(user:AuthUser)=>void}){
   const [email,setEmail]=useState("");
@@ -792,7 +819,8 @@ function App(){
           setAuthUser(user);
           const nextPortfolio=portfolios[0];
           setPortfolio(nextPortfolio);
-          setHoldings(mapPortfolioHoldings(nextPortfolio));
+          const nextHoldings=mapPortfolioHoldings(nextPortfolio);
+          setHoldings(await hydrateHoldingQuotes(nextHoldings));
           setPortfolioError("");
         }
       }catch{
@@ -823,7 +851,8 @@ function App(){
     const portfolios=await loadPortfolios();
     const nextPortfolio=portfolios[0];
     setPortfolio(nextPortfolio);
-    setHoldings(mapPortfolioHoldings(nextPortfolio));
+    const nextHoldings=mapPortfolioHoldings(nextPortfolio);
+    setHoldings(await hydrateHoldingQuotes(nextHoldings));
     setPortfolioError("");
     setAddInvestmentOpen(false);
     setPage("portfolio");

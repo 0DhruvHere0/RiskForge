@@ -1,6 +1,7 @@
 import { frontendConfig } from "./config";
 import {
   InstrumentSearchResult,
+  InstrumentQuoteResponse,
   PortfolioForecastRequest,
   PortfolioForecastResponse,
   RegimeResponse,
@@ -79,6 +80,13 @@ export function searchInstruments(
   });
   return request<InstrumentSearchResult[]>(
     `/instruments/search?${params.toString()}`
+  );
+}
+export function loadInstrumentQuote(
+  symbol:string
+):Promise<InstrumentQuoteResponse>{
+  return request<InstrumentQuoteResponse>(
+    `/instruments/${encodeURIComponent(symbol)}/quote`
   );
 }
 export function loadRegime(

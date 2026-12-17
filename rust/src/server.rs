@@ -3,6 +3,7 @@ use crate::errors::ErrorResponse;
 use crate::health_response;
 use crate::models::HoldingCreateRequest;
 use crate::models::HoldingResponse;
+use crate::models::InstrumentQuoteResponse;
 use crate::models::InstrumentSearchResult;
 use crate::models::LoginRequest;
 use crate::models::PortfolioCreateRequest;
@@ -84,6 +85,7 @@ pub fn router_with_client(client: AnalyticsClient) -> Router {
         .route("/health", get(health))
         .route("/ready", get(ready))
         .route("/instruments/search", get(search_instruments))
+        .route("/instruments/{symbol}/quote", get(quote))
         .route("/instruments/{symbol}/regime", get(regime))
         .route("/instruments/{symbol}/forecast", get(asset_forecast))
         .route("/portfolio/forecast", post(forecast))
@@ -113,6 +115,13 @@ async fn search_instruments(
         .search(&params.query)
         .await
         .map_err(map_analytics_error)?;
+    Ok(Json(response))
+}
+async fn quote(
+    State(client): State<Arc<AnalyticsClient>>,
+    Path(symbol): Path<String>,
+) -> Result<Json<InstrumentQuoteResponse>, (StatusCode, Json<ErrorResponse>)> {
+    let response = client.quote(&symbol).await.map_err(map_analytics_error)?;
     Ok(Json(response))
 }
 async fn regime(

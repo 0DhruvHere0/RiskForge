@@ -64,10 +64,12 @@ class TwelveDataProvider:
         end: date|None=None
     )->HistoricalPriceSeries:
         params={
-            "symbol": instrument.symbol,
+            "symbol": self._history_symbol(instrument),
             "interval": "1day",
             "apikey": self._api_key
         }
+        if instrument.exchange:
+            params["exchange"]=instrument.exchange
         if start:
             params["start_date"]=start.isoformat()
         if end:
@@ -128,3 +130,14 @@ class TwelveDataProvider:
             )
         if "code" in payload and "message" in payload:
             raise RuntimeError(payload["message"])
+    @staticmethod
+    def _history_symbol(instrument: Instrument)->str:
+        symbol=instrument.symbol.strip()
+        exchange=instrument.exchange.strip().upper()
+        if ":" in symbol or "/" in symbol or not exchange:
+            return symbol
+        if exchange in {"XNSE","NSE"}:
+            return f"{symbol}:NSE"
+        if exchange in {"XBOM","BSE"}:
+            return f"{symbol}:BSE"
+        return symbol

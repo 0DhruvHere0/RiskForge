@@ -117,6 +117,15 @@ impl AnalyticsClient {
             .get(format!("{}/instruments/search", self.base_url));
         Self::send_json(self.with_api_key(builder).query(&[("query", query)])).await
     }
+    pub async fn quote(
+        &self,
+        symbol: &str,
+    ) -> Result<crate::models::InstrumentQuoteResponse, AnalyticsClientError> {
+        let builder = self
+            .client
+            .get(format!("{}/instruments/{}/quote", self.base_url, symbol));
+        Self::send_json(self.with_api_key(builder)).await
+    }
     pub async fn regime(
         &self,
         symbol: &str,
